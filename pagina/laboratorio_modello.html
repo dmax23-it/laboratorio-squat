@@ -35,9 +35,22 @@
     border-radius: 8px; padding: 8px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
   #hud div { display: flex; gap: 14px; }
   #hud span { color: var(--muted); }
-  #tempo { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; }
-  #tempo input { flex: 1; }
-  #tempo b { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 400; width: 46px; }
+  #tempo { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid;
+    grid-template-columns: auto minmax(60px, 1fr) auto 260px; gap: 10px; align-items: center;
+    padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(20,23,28,.94); }
+  .trasporto { display: flex; gap: 4px; }
+  #tempo button { min-width: 36px; min-height: 36px; padding: 5px 8px; }
+  #tempo #play { min-width: 58px; }
+  #tempo input { min-width: 0; margin: 0; }
+  #tempo b { font-variant-numeric: tabular-nums; font-weight: 400; white-space: nowrap; }
+  #tempo .velRiga { display: flex; gap: 6px; align-items: center; }
+  #tempo .velRiga input { flex: 1; width: 60px; }
+  #tempo .velRiga label { font-size: 11px; color: var(--muted); }
+  #tempo #velUno { min-width: 60px; color: #f2c814; }
+  @media (max-width: 1100px) {
+    #tempo { grid-template-columns: auto minmax(30px, 1fr) auto; gap: 6px; }
+    #tempo .velRiga { grid-column: 1 / -1; }
+  }
   .nota { color: var(--muted); font-size: 11px; margin-top: 18px; }
   #errore { color: #f08a7a; font-size: 12px; min-height: 1em; }
   html, body { height: 100dvh; }
@@ -55,7 +68,7 @@
     #misure td:nth-child(2), #misure td:nth-child(3) { white-space: nowrap; width: auto; padding-left: 8px; }
     textarea, input, select { font-size: 16px; }
     #tempo { left: 8px; right: 8px; bottom: 8px; }
-    #tempo button { min-width: 64px; }
+    #tempo button { min-width: 44px; min-height: 44px; }
     #hud { left: 8px; top: 40px; padding: 5px 8px; font-size: 11px; }
     #etichette { top: 6px; } #etichette div { font-size: 11px; }
     table { font-size: 12px; }
@@ -128,7 +141,7 @@
     .cr { grid-template-columns: 1.15fr repeat(var(--nc, 4), 1fr) 42px; }
     .cr input { font-size: 16px; padding: 4px 2px; min-height: 44px; }
     .cr button { height: 44px; margin-left: 6px; }
-    .sw { right: 8px; top: auto; bottom: 66px; min-height: 40px !important; padding: 4px 10px 4px 6px; font-size: 12px; }
+    .sw { right: 8px; top: auto; bottom: 126px; min-height: 40px !important; padding: 4px 10px 4px 6px; font-size: 12px; }
   }
   #biblio { position: fixed; inset: 0; z-index: 50; background: #12151b; color: #e8e6e1; overflow-y: auto; display: none; padding: 20px max(16px, calc(50% - 380px)) 60px; font-size: 14px; line-height: 1.5; }
   #biblio.aperta { display: block; }
@@ -142,10 +155,23 @@
   .salva { display: flex; gap: 6px; margin: 6px 0; } .salva input { flex: 1; min-width: 0; background: #262b33; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; }
   .arch { display: flex; gap: 6px; margin: 4px 0; } .arch button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msg { font-size: 12px; color: #9fd6a8; min-height: 1em; margin: 4px 0; } .msg.err { color: #f08a7a; }
-  #velT { width: auto !important; color: #f2c814 !important; } #velT:empty { display: none; }
-  .velRiga { display: flex; gap: 8px; align-items: center; } .velRiga input { flex: 1; min-width: 0; }
   @media (max-width: 760px) { .salva input { font-size: 16px; min-height: 44px; } }
   .notaRiga { font-size: 11.5px; line-height: 1.4; color: #c9c4b8; margin: 2px 0 10px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .sceltaInfo, .presetInfo { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
+  .sceltaInfo > button:first-child { flex: 1; min-width: 0; }
+  button.infoBtn { flex: 0 0 32px; width: 32px; min-width: 32px; padding: 3px; align-self: center;
+    min-height: 32px; border-radius: 50%; color: #b7cfff; font-weight: 600; }
+  .cursore label { align-items: center; gap: 6px; }
+  .cursore label b { margin-left: auto; white-space: nowrap; }
+  #infoDialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+    background: var(--panel); color: var(--text); border: 1px solid #536176; border-radius: 12px; padding: 20px; }
+  #infoDialog::backdrop { background: rgba(0,0,0,.65); }
+  #infoDialog h2 { font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--text); margin: 0 0 12px; }
+  #infoDialog p { line-height: 1.6; margin: 0 0 16px; }
+  #infoDialog a { color: #a9c5ff; display: block; margin-bottom: 16px; }
+  #infoDialog a[hidden] { display: none; }
+  @media (max-width: 760px) { button.infoBtn { min-width: 44px; width: 44px; flex-basis: 44px; min-height: 44px; } }
 </style>
 </head>
 <body>
@@ -156,7 +182,22 @@
     <div id="hud"></div>
     <button id="avvisiSw" class="sw on" title="Mostra o nascondi gli avvisi"><i></i>Avvisi<b></b></button>
     <div id="avvisi" style="display:none"></div>
-    <div id="tempo"><button id="play">Pausa</button><input id="scrub" type="range" min="0" max="5.5" step="0.01" value="0"><b id="t">0.00 s</b><b id="velT"></b></div>
+    <div id="tempo" aria-label="Riproduzione">
+      <div class="trasporto">
+        <button id="framePrima" title="Fotogramma precedente (1/30 s)" aria-label="Fotogramma precedente, 1/30 di secondo">‹|</button>
+        <button id="play">Pausa</button>
+        <button id="frameDopo" title="Fotogramma successivo (1/30 s)" aria-label="Fotogramma successivo, 1/30 di secondo">|›</button>
+      </div>
+      <input id="scrub" type="range" min="0" max="5.5" step="any" value="0" aria-label="Posizione nel copione">
+      <b id="t">0.00 s</b>
+      <div class="velRiga">
+        <label for="vel">Velocità</label>
+        <button id="velMeno" aria-label="Riduci velocità" title="Riduci la velocità di 0,05×">−</button>
+        <input id="vel" type="range" min="0.1" max="2" step="0.05" value="1" aria-label="Velocità di riproduzione">
+        <button id="velPiu" aria-label="Aumenta velocità" title="Aumenta la velocità di 0,05×">+</button>
+        <button id="velUno" title="Torna alla velocità normale" aria-label="Torna alla velocità normale"><b id="velV">1,00×</b></button>
+      </div>
+    </div>
   </div>
   <div id="pannello">
     <h1>Laboratorio squat e stacco</h1>
@@ -176,7 +217,6 @@
     </details>
 
     <details class="fam" data-k="movimento"><summary>Movimento: copione e cursori</summary>
-      <div class="cursore"><label>Velocità di riproduzione<b id="velV"></b></label><div class="velRiga"><input id="vel" type="range" min="0.1" max="2" step="0.05" value="1"><button id="velUno" title="Velocità normale">1×</button></div></div>
       <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quegli angoli, in mezzo passa in modo graduale. Gradi; campo vuoto = stazione eretta. <span data-es="stacco"><b>terra</b> nel ginocchio e nel tronco = partenza con la sbarra a terra, calcolata dal modello. Caviglia, braccia e sbarra sono calcolate.</span> Tocca una riga per selezionarla, tocca di nuovo un numero per scriverlo.</div>
       <div id="copTab"></div>
       <div class="bottoni" style="margin-top:8px">
@@ -227,6 +267,11 @@
 </div>
 
 <div id="biblio"><button id="biblioChiudi">Chiudi ✕</button><h2>Bibliografia</h2><p>Ogni fonte usata dal laboratorio: cosa dice, dove entra nel modello e quanto è affidabile.</p><div id="biblioTesto"></div></div>
+<dialog id="infoDialog" aria-labelledby="infoTitolo" aria-describedby="infoTesto">
+  <h2 id="infoTitolo"></h2><p id="infoTesto"></p>
+  <a id="infoFonte" href="#" target="_blank" rel="noopener" hidden>Leggi lo studio di riferimento</a>
+  <div class="bottoni"><button id="infoChiudi" autofocus>Chiudi</button><button id="infoNote">Bibliografia del modello</button></div>
+</dialog>
 <script id="dati" type="application/json">/*DATI*/</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>

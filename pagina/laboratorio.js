@@ -1675,6 +1675,13 @@
   for (const n of ESER.squat.CH) {
     const d = document.createElement('div'); d.className = 'cursore';
     d.innerHTML = `<label>${NOMI[n]}<b></b></label><input type="range" min="${ESER.squat.RANGE[n][0]}" max="${ESER.squat.RANGE[n][1]}" step="0.5">`;
+    const descrizione = {
+      caviglia: 'Inclinazione della tibia richiesta dal copione. La posa effettiva può essere adattata dai vincoli della caviglia e dall’equilibrio.',
+      ginocchio: 'Flessione del ginocchio richiesta nella divisione selezionata del copione. I vincoli del modello possono modificare la posa effettiva.',
+      tronco: 'Inclinazione del tronco richiesta dal copione. Nello stacco il riferimento è la linea anche–T1; l’assetto di partenza può essere calcolato con il valore terra.',
+      braccia: 'Posizione delle braccia senza bilanciere. Con la sbarra la presa determina la posizione delle mani e questo comando viene ignorato.'
+    };
+    d.querySelector('label').appendChild(pulsanteInfo(NOMI[n], descrizione[n]));
     cur[n] = d; elCur.appendChild(d);
     d.querySelector('input').oninput = () => {
       inPlay(false);
@@ -1871,6 +1878,97 @@
     aggiornaMisure();
   }
 
+  // Spiegazioni dell’interfaccia: descrivono le regole esistenti, senza cambiare la cinematica.
+  const AIUTO_REGOLE = {
+  "sesso": "Sceglie le tabelle delle masse corporee e i riferimenti dei tessuti per uomo o donna. Le ossa dello scheletro restano le stesse.",
+  "pesoKg": "Peso del corpo usato per il baricentro. Con i tessuti molli accesi modifica anche gli ingombri stimati.",
+  "molli": "Attiva gli ingombri di cosce, polpacci e addome. È una funzione in sviluppo: non calcola forze né deformazioni dei tessuti.",
+  "percCosce": "Sceglie cosce più piccole o più grandi a parità di peso e sesso. Il 50° percentile è il riferimento centrale delle regressioni ANSUR II usate nel modello.",
+  "percAddome": "Sceglie un addome più piccolo o più grande a parità di peso e sesso, usando le regressioni ANSUR II del modello.",
+  "compMolli": "Quota di sovrapposizione degli ingombri tollerata prima del blocco. È una taratura geometrica del modello, non una misura della forza di contatto.",
+  "volumi": "Mostra o nasconde le superfici usate per rappresentare gli ingombri dei tessuti. Nasconderle non disattiva il loro calcolo.",
+  "tessuti": "Blocca: riduce la flessione quando gli ingombri superano la compressione scelta. Segnala: mostra i contatti senza fermare il movimento. Ignora: esclude i contatti dal calcolo.",
+  "bilanciere": "Sceglie il punto di appoggio della sbarra: high bar sul trapezio, low bar sotto la spina della scapola, front davanti sulle spalle. La presa si adatta alla posizione scelta.",
+  "presaTipo": "Doppia prona: entrambe le mani in pronazione. Mista: nel modello la mano sinistra è supinata; le spalle compensano la differenza di posizione delle mani.",
+  "caricoKg": "Massa totale della sbarra e dei dischi, usata insieme al peso corporeo per calcolare il baricentro. I kg si impostano qui: il nome del preset non è un calcolo automatico del tuo massimale.",
+  "presa": "Distanza tra gli indici. Con valore zero viene usata la distanza predefinita dello stile di presa.",
+  "sbarraMm": "Diametro della sbarra che le mani devono raggiungere e impugnare.",
+  "protFront": "Porta avanti le clavicole nel front rack. Il valore predefinito è tarato sulle foto di riferimento di Lorenzo; non è un limite articolare ricavato dalla letteratura.",
+  "compTess": "Compressione stimata dello spessore dei tessuti dove la sbarra appoggia su mani e spalle. Cambia la posizione di contatto con la sbarra.",
+  "larghezza": "Distanza tra i centri dei talloni. Cambia la stance mantenendo lo scheletro e le lunghezze delle ossa.",
+  "extrarot": "Rotazione delle punte verso l’esterno rispetto alla direzione frontale.",
+  "tallone": "Rialzo del tallone in millimetri: il piede ruota attorno all’avampiede, simulando l’effetto geometrico di una scarpa con tacco.",
+  "equilibrio": "Libero: segue il copione senza correggere il baricentro. Vincolato: usa i compensi scelti per avvicinare il baricentro di corpo e bilanciere al punto del piede indicato.",
+  "puntoPiede": "Bersaglio del baricentro lungo il piede: 0% al tallone, 100% alla punta. È un riferimento geometrico del modello.",
+  "wBacino": "Peso relativo dello spostamento del bacino nella correzione dell’equilibrio. Zero lo esclude. I pesi vengono normalizzati insieme agli altri compensi.",
+  "wTronco": "Peso relativo dell’inclinazione del tronco nella correzione dell’equilibrio. Zero la esclude; non è una percentuale dell’angolo del tronco.",
+  "wCaviglia": "Peso relativo del movimento delle ginocchia in avanti nella correzione dell’equilibrio, entro i vincoli della caviglia.",
+  "wBraccia": "Peso relativo del movimento delle braccia nella correzione dell’equilibrio senza bilanciere. Con la sbarra le mani devono seguire la presa.",
+  "rollback": "Regola lo scorrimento posteriore dei condili nelle tabelle del ginocchio. 0% lo elimina, 100% usa tutto lo scorrimento previsto dalle tabelle del modello.",
+  "rotazione": "Regola la rotazione assiale della tibia prevista dalle tabelle del ginocchio. 100% è il riferimento implementato; 0% elimina questa componente.",
+  "varoValgo": "Libero: il modello cerca l’appoggio di entrambi i condili. Bloccato: non adatta l’inclinazione frontale e mantiene l’appoggio del compartimento più vicino.",
+  "guida": "Guidato sulla punta: cerca di orientare il ginocchio verso la punta. Passivo: lascia che la direzione risulti dalla catena articolare di piede e gamba.",
+  "ginPunta": "Scostamento richiesto rispetto alla direzione della punta: positivo verso l’esterno, negativo verso l’interno. L’effetto resta soggetto alla chiusura della catena.",
+  "astragalo": {
+    "piede": "Semplificazione: l’astragalo mantiene la stessa posizione rispetto al piede. Non simula il movimento della sottoastragalica.",
+    "cupola": "L’astragalo si riorienta seguendo la tibia. È la semplificazione usata nel preset Versione 4, senza risolvere la catena della sottoastragalica di Inman.",
+    "inman": "Risolve la gamba con il piede in appoggio e una sottoastragalica che ruota attorno all’asse di Inman. Usa le inclinazioni dell’asse e i limiti impostati."
+  },
+  "stIncl": "Inclinazione dell’asse usato per la sottoastragalica. Modifica l’accoppiamento fra piede, tibia e ginocchio.",
+  "stDev": "Orientamento mediale dell’asse usato per la sottoastragalica. È un parametro geometrico dell’asse, non la pronazione del piede.",
+  "retro": "Massima retroversione del bacino nello squat. Entra gradualmente fra le due soglie di flessione tronco–coscia; la colonna lombare compensa la rotazione.",
+  "retroInizio": "Soglia di flessione tronco–coscia oltre la quale inizia la retroversione. Il modello la valuta prima delle correzioni dell’equilibrio.",
+  "retroPiena": "Soglia di flessione tronco–coscia alla quale la retroversione raggiunge il massimo impostato.",
+  "stacco.retro": "Flessione lombare aggiunta rispetto alla posizione in piedi, piena in partenza e ridotta verso la chiusura. Non è la percentuale del carico sollevato.",
+  "stacco.retroInizio": "Sotto questa flessione tronco–coscia le curve tornano alla configurazione in piedi. Fra questa soglia e quella delle curve piene la transizione è graduale.",
+  "stacco.retroPiena": "Da questa flessione tronco–coscia le curve raggiungono tutta l’ampiezza impostata per la partenza.",
+  "dorso": "Flessione dorsale aggiunta rispetto alla posizione in piedi. Il modello distribuisce la curva fra i livelli dorsali.",
+  "influenza": "Separate: lombare e dorsale usano valori indipendenti. Influenza leggera: una parte della variazione di una curva trascina l’altra, secondo la quota scelta.",
+  "trascina": "Quota con cui una curva influenza l’altra. È un’ipotesi regolabile del modello, non una relazione misurata sul tuo corpo.",
+  "scapole": "Regola abduzione e adduzione del cingolo nel modello attraverso la rotazione delle clavicole. La scapola si riadatta alle coste; l’escursione reale non è stata validata.",
+  "inclBraccio": "Inclinazione del braccio usata per ricavare l’assetto di base dello stacco. Positiva significa spalla davanti alla sbarra.",
+  "regola": "Decide cosa mantenere costante quando cambi schiena o scapole: inclinazione del tronco, inclinazione del braccio oppure flessione del ginocchio. Gli altri angoli si ricalcolano.",
+  "limiti": "Seleziona i riferimenti articolari attivi, passivi o personalizzati. Caviglia, sottoastragalica e lassità entrano nel calcolo; gli altri superamenti sono segnalati. Fonti e limiti delle stime sono nelle Note.",
+  "adatta": "Anche arretrano: cerca di rispettare il limite di dorsiflessione spostando il bacino. Solo segnalare: mostra il superamento senza questa correzione del bacino.",
+  "testa": "Quota dell’inclinazione del torace compensata dal collo per rialzare la testa, entro il limite cervicale già impostato nel modello."
+};
+  const AIUTO_PRESET = {
+  "squat": {
+    "Rigido": "Confronto semplificato: rollback, rotazione della tibia e retroversione sono azzerati; l’astragalo resta col piede e i limiti articolari sono disattivati.",
+    "Versione 4": "Configurazione storica della quarta versione dello squat: rollback completo, rotazione tibiale e retroversione azzerate, astragalo che segue la tibia e varo-valgo bloccato. Il numero indica una versione del modello, non un livello di difficoltà.",
+    "Realistico": "Combina le componenti più articolate del modello: sottoastragalica di Inman, rollback parziale, rotazione tibiale, varo-valgo libero e retroversione. Usa i limiti passivi. Il nome non garantisce che ogni posa riproduca una persona reale."
+  },
+  "stacco": {
+    "Curve come in piedi": "Riferimento dello stacco con flessione lombare e dorsale aggiunta pari a zero e scapole al valore neutro del modello. Serve per confrontare l’effetto delle altre configurazioni.",
+    "Agonisti (70%)": "Il 70% indica il carico rispetto al massimale stimato (1RM) nello studio di Bengtsson 2022. Il preset imposta 33° di riduzione della lordosi in partenza, dalla somma dei 13° e 20° riportati nei due tratti misurati. I kg della sbarra si regolano separatamente: il modello non conosce il tuo massimale.",
+    "Dorso arrotondato": "Confronto con flessione lombare 33°, dorsale 25° e scapole a 20° nel modello. Sono le impostazioni del preset per esplorare gli effetti sulle leve, non una tecnica prescritta."
+  }
+};
+  const infoDialog = document.getElementById('infoDialog');
+  function pulsanteInfo(titolo, testo, fonte = '') {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'infoBtn'; b.textContent = 'i';
+    b.setAttribute('aria-label', 'Spiegazione: ' + titolo); b.setAttribute('aria-haspopup', 'dialog');
+    b.onclick = () => {
+      document.getElementById('infoTitolo').textContent = titolo;
+      document.getElementById('infoTesto').textContent = testo;
+      const a = document.getElementById('infoFonte'); a.hidden = !fonte; a.href = fonte || '#';
+      infoDialog.showModal();
+    };
+    return b;
+  }
+  document.getElementById('infoChiudi').onclick = () => infoDialog.close();
+  document.getElementById('infoNote').onclick = () => { infoDialog.close(); document.getElementById('biblioApri').click(); };
+  infoDialog.addEventListener('click', e => { if (e.target === infoDialog) {
+    const r = infoDialog.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) infoDialog.close();
+  } });
+  function aiutoRegola(r, v) {
+    const t = AIUTO_REGOLE[es + '.' + r.k] || AIUTO_REGOLE[r.k];
+    if (t) return typeof t === 'string' ? t : t[v];
+    if (r.k.startsWith('lim_')) {
+      const l = LIMITI.find(l => 'lim_' + l.k === r.k);
+      return l && (l.risolve ? 'Limite personalizzato usato dal risolutore articolare.' : 'Soglia personalizzata per gli avvisi: il superamento viene segnalato senza bloccare la posa.') + ' Il valore è in gradi; per i riferimenti originali consulta la bibliografia.';
+    }
+  }
   // ----- regole: pannello -----
   const gradi = v => v.toFixed(0) + '°';
   const REGOLE = [
@@ -1942,7 +2040,7 @@
   function disegnaRegole() {
     document.querySelectorAll('#schede button').forEach(b => b.classList.toggle('on', b.dataset.k === scheda));
     const c = cfg[scheda];
-    document.querySelectorAll('#preset button').forEach(b => b.classList.toggle('on', b.dataset.p === c.preset));
+    document.querySelectorAll('#preset button[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === c.preset));
     const el = document.getElementById('regole'); el.innerHTML = '';
     let box = el;
     const riassunti = [], aggiornaRies = () => { for (const [sp, r] of riassunti) sp.textContent = r.ries(c); };
@@ -1959,7 +2057,9 @@
         for (const [v, t] of r.scelte) {
           const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', c[r.k] === v);
           b.onclick = () => { c[r.k] = v; c.preset = null; dimentica(IST[scheda]); disegnaRegole(); rifai(); };
-          d.appendChild(b);
+          const voce = document.createElement('div'); voce.className = 'sceltaInfo'; voce.appendChild(b);
+          const testo = aiutoRegola(r, v); if (testo) voce.appendChild(pulsanteInfo(t, testo));
+          d.appendChild(voce);
         }
         box.appendChild(d);
         if (r.nota) { const n = document.createElement('p'); n.className = 'notaRiga'; n.textContent = r.nota; box.appendChild(n); }
@@ -1967,9 +2067,10 @@
       }
       const d = document.createElement('div'); d.className = 'cursore';
       d.innerHTML = `<label>${r.nome}<b>${r.fmt(c[r.k], c)}</b></label><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${c[r.k]}">`;
+      const testo = aiutoRegola(r); if (testo) d.querySelector('label').appendChild(pulsanteInfo(r.nome, testo));
       const inp = d.querySelector('input');
       inp.oninput = () => { c[r.k] = parseFloat(inp.value); c.preset = null; dimentica(IST[scheda]); d.querySelector('b').textContent = r.fmt(c[r.k], c); aggiornaRies();
-        document.querySelectorAll('#preset button').forEach(b => b.classList.remove('on')); rifai(); };
+        document.querySelectorAll('#preset button[data-p]').forEach(b => b.classList.remove('on')); rifai(); };
       box.appendChild(d);
     }
     aggiornaRies();
@@ -1985,7 +2086,11 @@
     elPreset.innerHTML = '';
     for (const n of Object.keys(PRESET)) {
       const b = document.createElement('button'); b.dataset.p = n; b.textContent = n;
-      b.onclick = () => applicaPreset(scheda, n, PRESET[n]); elPreset.appendChild(b);
+      b.onclick = () => applicaPreset(scheda, n, PRESET[n]);
+      const voce = document.createElement('div'); voce.className = 'presetInfo'; voce.appendChild(b);
+      const testo = AIUTO_PRESET[es][n]; if (testo) voce.appendChild(pulsanteInfo(n, testo,
+        n === 'Agonisti (70%)' ? 'https://ijspt.scholasticahq.com/article/37859' : ''));
+      elPreset.appendChild(voce);
     }
     const b = document.createElement('button'); b.textContent = 'Copia nell\'altro';
     b.onclick = () => { const o = scheda === 'A' ? 'B' : 'A'; Object.assign(cfg[o], cfg[scheda]); dimentica(IST[o]); rifai(); etichette(); };
@@ -2216,9 +2321,18 @@
   // velocità di riproduzione: il copione resta in secondi veri, cambia solo quanto in fretta scorre
   const VEL = [0.1, 2], elVel = document.getElementById('vel'), fmtVel = v => v.toFixed(2).replace('.', ',') + '×';
   let vel = 1;
-  function velocita(v) { vel = Number.isFinite(v) ? clamp(v, ...VEL) : 1; elVel.value = vel; document.getElementById('velV').textContent = fmtVel(vel); document.getElementById('velT').textContent = vel === 1 ? '' : fmtVel(vel); UI.vel = vel; salvaUI(); }
+  function velocita(v) { vel = Number.isFinite(v) ? clamp(v, ...VEL) : 1; elVel.value = vel; document.getElementById('velV').textContent = fmtVel(vel); document.getElementById('velMeno').disabled = vel <= VEL[0]; document.getElementById('velPiu').disabled = vel >= VEL[1]; UI.vel = vel; salvaUI(); }
   elVel.oninput = () => velocita(parseFloat(elVel.value));
   document.getElementById('velUno').onclick = () => velocita(1);
+  document.getElementById('velMeno').onclick = () => velocita(Math.round((vel - 0.05) * 100) / 100);
+  document.getElementById('velPiu').onclick = () => velocita(Math.round((vel + 0.05) * 100) / 100);
+  const FPS_PASSO = 30;      // come script/video_squat.py; indipendente dalla velocità di riproduzione
+  function fotogramma(verso) {
+    sel = -1; inPlay(false);
+    vaiA(clamp(tCorr + verso / FPS_PASSO, 0, chiavi[chiavi.length - 1].t));
+  }
+  document.getElementById('framePrima').onclick = () => fotogramma(-1);
+  document.getElementById('frameDopo').onclick = () => fotogramma(1);
   bPlay.onclick = () => { if (!play) sel = -1; inPlay(!play); evidenzia(); };
   function vaiA(t) { tCorr = t; scrub.value = t; elT.textContent = t.toFixed(2) + ' s'; const p = aTempo(t); posaTutto(p); scriviCursori(effettiva(p)); if (!play || ++contaEv % 6 === 0) evidenzia(); }
   let contaEv = 0;

@@ -1,0 +1,22 @@
+# Registro delle modifiche
+
+Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
+
+## 10 dicembre 2026 — Controlli nella scena e spiegazioni
+
+- Richiesta: avere velocità accanto alla barra del tempo, avanti/indietro per fotogramma e spiegazioni delle etichette poco chiare.
+- Velocità spostata dal pannello Movimento alla scena. Restano intervallo 0,10–2× e memoria nel browser; aggiunti −/+ di 0,05×. Il pulsante con la velocità corrente ripristina 1×.
+- Fotogrammi: ogni clic mette in pausa e cambia il tempo di 1/30 s, coerente con `script/video_squat.py`. Il passo non dipende dalla velocità; si ferma agli estremi del copione. La barra del tempo accetta tempi frazionari senza arrotondarli a centesimi.
+- Barra adattiva: una riga sul computer, due righe sugli schermi stretti. Sul telefono lo switch Avvisi è spostato sopra i controlli per evitare sovrapposizioni.
+- Pulsanti “i” accanto ai preset, alle scelte delle regole e ai cursori. Aprono una descrizione senza applicare la regola. Finestra chiudibile dal pulsante, con Escape o dal fondo esterno; accesso alla bibliografia.
+- Testi basati sul codice e sulle note esistenti. “Agonisti (70%)”: 70% dell’1RM stimato nello studio, distinto dai 33° impostati dal preset e dai kg regolabili. Verificato sull’articolo originale Bengtsson et al. 2022, https://ijspt.scholasticahq.com/article/37859. “Versione 4”: configurazione storica del modello. “Astragalo fermo”: semplificazione che mantiene l’astragalo solidale al piede.
+- File sorgente: `pagina/laboratorio.js`, `pagina/laboratorio_modello.html`. Ricostruiti `index.html` e la copia locale `pagina/laboratorio.html`.
+- Verifiche: browser Chromium, passo avanti/indietro esatto e arresto agli estremi, pulsanti e limiti della velocità, chiusura con Escape, descrizione del 70%, layout 1320/820/390/320 px, nessun errore JavaScript. Controllo visivo indipendente superato. Nessuna modifica alla cinematica o ai valori anatomici.
+- Punto di ritorno precedente all’interfaccia: commit `6419444`. Per annullare solo questo intervento usare `git revert` sul commit «Sposta riproduzione nella scena e spiega preset e regole», quindi ricostruire anche la copia locale esclusa da Git. Evitare reset distruttivi: preservare le eventuali modifiche successive.
+
+## 10 dicembre 2026 — Pose indipendenti dalla storia (`6419444`)
+
+- Invalidazione dello stato dopo copia/preset/regole. Pose deterministiche, sensibilità dell’equilibrio ricalcolate e retroversione riferita alla flessione prima dei compensi.
+- Stacco: mantenute solo le cache indicizzate dagli ingressi completi, con calcoli deterministici.
+- Test ripetibile: `.venv/bin/python -I script/verifica_determinismo.py index.html controlli/determinismo`.
+- Otto casi: matrici identiche dopo copie e salti temporali; nessun errore JavaScript. Il criterio assoluto di 1° ogni 0,02 s non è soddisfatto dal copione veloce predefinito; risultati e distinzione dalla continuità documentati nel `CLAUDE.md` locale.
