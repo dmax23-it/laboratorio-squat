@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "Se usi questo lavoro, citalo così · If you use this work, please cite it as below."
+title: "Laboratorio squat 3D"
+version: "0"
+authors:
+  - family-names: "Di Maio"
+    given-names: "Lorenzo"
+    alias: "dmax23"
+repository-code: "https://github.com/dmax23-it/laboratorio-squat"
+url: "https://dmax23-it.github.io/laboratorio-squat/"
+license: MIT

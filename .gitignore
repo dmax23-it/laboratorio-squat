@@ -1,0 +1,25 @@
+# ambiente e file locali · local files
+.venv/
+__pycache__/
+.DS_Store
+CLAUDE.md
+.claude/
+# dati originali pesanti (si scaricano) · heavy original data (download them)
+dati/bp3d_4.0/
+dati/ossa/
+dati/ossa_sim/centri_prima_*.json
+# uscite locali · local outputs
+controlli/
+video/
+riferimenti/
+docs/
+# pagine costruite e prototipi vecchi: la pagina pubblica è index.html
+pagina/*.html
+!pagina/laboratorio_modello.html
+pagina/ginocchio*
+pagina/squat*
+pagina/scheletro*
+script/costruisci_ginocchio.py
+script/screenshot_controllo.py
+script/screenshot_squat.py
+script/screenshot_visore.py
