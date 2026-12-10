@@ -16,6 +16,7 @@ docs/
 # pagine costruite e prototipi vecchi: la pagina pubblica è index.html
 pagina/*.html
 !pagina/laboratorio_modello.html
+!pagina/stacco_modello.html
 pagina/ginocchio*
 pagina/squat*
 pagina/scheletro*

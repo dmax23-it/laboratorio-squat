@@ -4,6 +4,8 @@
 
 👉 **Apri la pagina · Open the page: https://dmax23-it.github.io/laboratorio-squat/**
 
+👉 **Stacco regular · Conventional deadlift: https://dmax23-it.github.io/laboratorio-squat/stacco.html**
+
 di / by **Lorenzo Di Maio** — personal trainer, powerlifter ([@dmax23](https://www.instagram.com/dmax23/))
 
 [Italiano](#italiano) · [English](#english)
@@ -24,6 +26,9 @@ Ci sono due modelli, A e B, con regole diverse e gli stessi comandi. Si possono 
 - **Baricentro**: masse dei segmenti di de Leva 1996 (uomo/donna, peso corporeo) più il bilanciere. Braccia e scapole si adattano alla presa.
 - **Equilibrio**: libero, oppure vincolato su un punto del piede. Il compenso si divide tra bacino, tronco, caviglia e braccia in percentuali regolabili.
 - **Avvisi**: quando le impostazioni sono impossibili, la pagina spiega perché.
+
+### Stacco regular
+Una pagina a parte, con lo stesso scheletro. La sbarra è a terra e le braccia sono tese: cambiando curva lombare, curva dorsale o scapole la pagina ricalcola la partenza e mostra quanto contribuisce ognuna ad altezza delle anche, angoli e leva. È un modello geometrico: le leve sono distanze, non momenti. L'escursione delle scapole è una stima.
 
 ### Contribuire
 Consigli, correzioni anatomiche, fonti migliori e codice sono **benvenuti**. Apri una *issue* (anche solo per dire "questo valore è sbagliato, ecco la fonte") oppure una *pull request*. Vedi [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -50,6 +55,9 @@ This is a **teaching model** at **version 0**. Many values come from the literat
 - **Balance**: free, or constrained over a point of the foot. The correction is shared between pelvis, trunk, ankle and arms by adjustable weights.
 - **Warnings**: when settings are impossible, the page explains why.
 
+### Conventional deadlift
+A separate page with the same skeleton. The bar is on the floor and the arms are straight: change the lumbar curve, thoracic curve or scapulae and the page recomputes the start position and shows how much each one contributes to hip height, joint angles and lever arm. The model is geometric: lever arms are distances, not moments. The scapular range is an estimate.
+
 ### Contributing
 Suggestions, anatomical corrections, better sources and code are **very welcome**. Open an *issue* (even just "this value is wrong, here is the source") or a *pull request*. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -63,6 +71,8 @@ If you use it in reels, videos, classes or articles, **I'd appreciate a credit**
 | Percorso · Path | Cosa · What |
 |---|---|
 | `index.html` | pagina pronta, costruita · built page (generated, do not edit by hand) |
+| `stacco.html` | pagina dello stacco, costruita · built deadlift page (generated) |
+| `pagina/stacco_modello.html`, `pagina/stacco.js` | modello e logica dello stacco · deadlift template and logic |
 | `pagina/laboratorio_modello.html` | struttura e stile della pagina · page template |
 | `pagina/laboratorio.js` | tutta la logica: cinematica, baricentro, interfaccia · all the logic |
 | `dati/ossa_sim/` | ossa BodyParts3D 4.0 (lato sinistro = specchio del destro) e centri articolari calcolati · bone meshes and computed joint data |
@@ -76,6 +86,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 # dopo aver modificato laboratorio.js o il modello · after editing the JS or template:
 .venv/bin/python -I script/costruisci_visore.py dati/ossa_sim pagina/laboratorio_modello.html index.html
+.venv/bin/python -I script/costruisci_visore.py dati/ossa_sim pagina/stacco_modello.html stacco.html
 
 # dopo aver cambiato ossa o regole del ginocchio (~2 min) · after changing bones or knee rules:
 .venv/bin/python -I script/centri_articolari.py dati/ossa_sim
