@@ -2135,6 +2135,16 @@
     const { preset, ...r } = c, ch = JSON.stringify(r, (k, v) => k[0] === '_' ? undefined : v); ist._pt = ist._pt || {};
     if (ist._pt[ch]) return ist._pt[ch];
     const cavForzata = c.cavigliaStacco === 'equilibrio' ? null : cavigliaCopione(c, 0);
+    // Con una caviglia numerica la sbarra a terra è la condizione primaria della partenza.
+    // Si conserva l'assetto naturale della partenza automatica; l'adattamento della
+    // caviglia avviene poi nella posa della sbarra, che può scorrere in avanti.
+    if (Number.isFinite(cavForzata)) {
+      const auto = partenza(ist, { ...c, cavigliaStacco: 'equilibrio' });
+      const { g, t } = auto; equilibraStacco(ist, c, g, t, cavForzata);
+      const m = ist.misure, q = { g, t, e: m.braccio_vert - c.inclBraccio, ok: Math.abs(m.braccio_vert - c.inclBraccio) < 0.5 };
+      q.m = { anche: m.anche_altezza, tronco: q.t, linea: m.esc.tronco, anca: m.dx.anca_bacino, ginocchio: m.dx.ginocchio, caviglia: m.dx.caviglia, leva: m.leva_anca };
+      return (ist._pt[ch] = q);
+    }
     const neutro = !c.retro && !c.dorso && !c.scapole, base = neutro || c.regola === 'braccio' ? null : partenza(ist, { ...c, ...NEUTRO, regola: 'braccio' });
     const f = g => { const t = troncoTerra(ist, c, g, cavForzata); equilibraStacco(ist, c, g, t, cavForzata); return { g, t, e: !base ? ist.misure.braccio_vert - c.inclBraccio : c.regola === 'tronco' ? (t - base.t) / 2 : 0 }; };
     let a = f(base ? base.g : 65), q = a;

@@ -2,6 +2,12 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Partenza dello stacco vincolata alla sbarra a terra
+
+- Richiesta: all'istante 0 la sbarra deve restare vincolata al pavimento e il resto della posa deve adattarsi, anche con caviglia numerica.
+- `pagina/laboratorio.js`: `partenza()` conserva l'assetto naturale della partenza automatica quando la caviglia viene dal copione; l'eventuale adattamento sagittale viene lasciato alla sbarra a terra. Non ricade più sul ginocchio minimo quando la vecchia condizione dell'inclinazione del braccio non ha soluzione.
+- Verifiche: con caviglia 10°, 20° e 30° e righe `terra`, la sbarra resta a quota pavimento; a 30° scivola in avanti e l'avviso resta visibile. Nessun errore JavaScript; ricostruiti `index.html` e `pagina/laboratorio.html`.
+
 ## 10 dicembre 2026 — Pannello e barra di riproduzione regolabili
 
 - Richiesta: rendere regolabili le dimensioni del pannello, nascondibili le etichette a schermo e la barra di riproduzione, con posizione scelta dall'utente.
