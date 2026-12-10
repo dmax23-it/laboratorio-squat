@@ -2,6 +2,15 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Stabilizzato il ginocchio nello stacco
+
+- Richiesta: eliminare il tremolio osservato intorno a 3,2–3,5 s nella discesa dello stacco.
+- Causa individuata: il risolutore numerico della catena chiusa poteva convergere a soluzioni diverse vicino all’estensione del ginocchio, pur partendo dallo stesso istante.
+- `pagina/laboratorio.js`: `catenaChiusa()` prova semi numerici deterministici aggiuntivi e, nello stacco, anche il valore del ginocchio del copione. Sceglie la soluzione con chiusura geometrica migliore, senza usare il fotogramma precedente.
+- Ricostruiti `index.html` e `pagina/laboratorio.html`.
+- Verifiche: `node --check`; scansione ogni 0,01 s tra 2,8 e 3,6 s; salto massimo del ginocchio 0,268°; stessa posa a 3,4 s raggiunta direttamente o dopo 0/3,6 s identica; nessun errore JavaScript.
+- Limite: il risolutore resta un modello geometrico iterativo; non sono stati aggiunti limiti o valori anatomici.
+
 ## 10 dicembre 2026 — Caviglia regolabile nello stacco
 
 - Richiesta: aggiungere la caviglia al copione dello stacco, mantenendo `auto`/vuoto come comportamento precedente basato sull’equilibrio.

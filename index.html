@@ -1330,7 +1330,7 @@
   const K_MESO = 0.082 / 0.918;    // quota del mesopiede rispetto alla tibio-tarsica nel lunge in carico (Smith et al. 2019, JOSPT)
   const retropiede = (g, Pf, de) => Pf.clone().multiply(rotAttorno(g.trasv, de, g.calcBasso));
   const mesopiede = (g, Pf, de) => Pf.clone().multiply(rotAttorno(g.trasv, de / 2, g.calcBasso));
-  function catenaChiusa(g, s, c, tbs, H, Pf, u, x0, meta, senzaDorsi) {   // meta: direzione voluta del ginocchio (null = passivo)
+  function catenaChiusa(g, s, c, tbs, H, Pf, u, x0, meta, senzaDorsi, flVoluta = null) {   // meta: direzione voluta del ginocchio (null = passivo)
     const sup = limite(c, 'sup') ?? 60, pro = limite(c, 'pro') ?? 60, lax = limite(c, 'lassita') ?? 45;
     const dmax = senzaDorsi ? 1e9 : (limite(c, 'dorsi') ?? 1e9), mmax = limite(c, 'meso') ?? 10;
     if (x0.length < 5) x0 = [...x0, 0];
@@ -1358,7 +1358,15 @@
       return [20 * h.x, 20 * h.y, 20 * h.z, 2 * rk, 100 * ecc(x[1], bLo, bHi), 100 * ecc(x[2], 0, 150), 0.25 * x[3], 100 * ecc(x[3], -lax, lax), 100 * ecc(-x[0], -90, dmax), 3 * (x[4] - K_MESO * Math.max(0, -x[0])), 100 * ecc(x[4], -1, mmax)];
     };
     const costo = x => res(x).reduce((t, v) => t + v * v, 0);
-    let x = lm(res, x0, 60);
+    // Il minimo può avere più bacini di attrazione vicino all'estensione del ginocchio.
+    // Provo tre semi numerici fissi (stessa posa => stessi candidati), poi tengo il costo
+    // geometrico minore; la distanza dal seme atteso risolve solo i pareggi numerici.
+    const risolvi = seed => lm(res, seed, 60);
+    let x = risolvi(x0), cx = costo(x), atteso = Number.isFinite(flVoluta) ? clamp(flVoluta, 0, 150) : clamp(x0[2], 0, 150);
+    for (const fl0 of [...new Set([0, 150, atteso])]) {
+      const y = risolvi([x0[0], x0[1], fl0, x0[3], x0[4]]), cy = costo(y);
+      if (cy < cx - 1e-8 || (Math.abs(cy - cx) <= 1e-8 && Math.abs(y[2] - atteso) < Math.abs(x[2] - atteso))) { x = y; cx = cy; }
+    }
     if (g.H.clone().applyMatrix4(catena(x).Mf).distanceTo(H) > 0.5) {
       // salto grande o minimo locale (es. il fotogramma precedente era in fondo): riparto dalla flessione stimata
       const At0 = g.A.clone().applyMatrix4(catena(x).Mg);
@@ -1408,7 +1416,7 @@
       let x0 = ist._cc.dx;
       const dorsi = sp => {
         const H = g.H.clone().applyMatrix4(bacinoMt(spAv + sp));
-        const r = catenaChiusa(g, 'dx', c, tb.dx, H, Pf.dx, u0, x0 || [0, 0, flessioneDaDistanza(tb.dx, H.distanceTo(Aw.dx)), 0, 0], meta0, true);
+        const r = catenaChiusa(g, 'dx', c, tb.dx, H, Pf.dx, u0, x0 || [0, 0, flessioneDaDistanza(tb.dx, H.distanceTo(Aw.dx)), 0, 0], meta0, true, p.ginocchio);
         x0 = r.x; return -r.x[0];
       };
       // arretramento che porta la dorsiflessione al limite: regula falsi partendo dalla soluzione del fotogramma precedente
@@ -1483,7 +1491,7 @@
         ist._cc = ist._cc || {};
         const x0 = ist._cc[s] || [0, 0, flessioneDaDistanza(tb[s], H.distanceTo(A)), 0, 0];
         const meta = c.guida === 'punta' ? pole.clone().applyAxisAngle(UP, (s === 'dx' ? -1 : 1) * rad(c.ginPunta)) : null;
-        cc = catenaChiusa(g, s, c, tb[s], H, Pf[s], u, x0, meta);
+        cc = catenaChiusa(g, s, c, tb[s], H, Pf[s], u, x0, meta, false, c.bilanciere === 'terra' ? p.ginocchio : null);
         ist._cc[s] = cc.x; Lg = cc.Lg;
       } else Lg = costruisci(ginMeta);
       // --- astragalo ---
