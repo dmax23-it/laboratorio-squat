@@ -1236,7 +1236,7 @@
   // curve in partenza: gradi rispetto alla stazione eretta (+ flessione). "leggera": ogni curva trascina l'altra di una quota
   const curve = c => { const k = c.influenza === 'leggera' ? c.trascina / 100 : 0; return { lombare: c.retro + k * c.dorso, dorsale: c.dorso + k * c.retro }; };
   const STACCO0 = { limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 320, extrarot: 14,
-    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco' };
+    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'equilibrio' };
   const PRESETS = {
     squat: {
       'Rigido': { ...BAR_SQ, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
@@ -1838,9 +1838,9 @@
     squat: { nome: 'Squat', CH: ['caviglia', 'ginocchio', 'tronco', 'braccia'], modo: 'fantasma', tipoPasso: 'fermate', cfg: { ...cfg },
       DEF: [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] } },
-    stacco: { nome: 'Stacco', CH: ['ginocchio', 'tronco'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
-      DEF: [[0, TERRA, TERRA], [0.8, TERRA, TERRA], [2, 25, 64], [2.8, 12, 34], [3.6, 0, null], [4.6, 0, null], [5.4, 12, 34], [6.2, 25, 64], [7.4, TERRA, TERRA], [8, TERRA, TERRA]],
-      RANGE: { ginocchio: [0, 150], tronco: [-10, 95] } },
+    stacco: { nome: 'Stacco', CH: ['caviglia', 'ginocchio', 'tronco'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
+      DEF: [[0, null, TERRA, TERRA], [0.8, null, TERRA, TERRA], [2, null, 25, 64], [2.8, null, 12, 34], [3.6, null, 0, null], [4.6, null, 0, null], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, TERRA, TERRA], [8, null, TERRA, TERRA]],
+      RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 95] } },
   };
   const ESER_INTERP = { squat: 'fermate', stacco: 'continua' };
   let es = 'squat', CH = ESER.squat.CH, tipoPasso = ESER.squat.tipoPasso;      // tipoPasso: come si passa da una divisione all'altra ('fermate' o 'continua')
@@ -1848,7 +1848,7 @@
   let righe = daArray(ESER.squat.DEF), chiavi = [], sel = -1;
   const elTab = document.getElementById('copTab'), elCop = document.getElementById('copione'), elErr = document.getElementById('errore');
   const num = x => x === null ? '' : x === TERRA ? 'terra' : String(+x.toFixed(2));
-  const leggiCampo = x => { x = x.trim(); if (es === 'stacco' && /^t(erra)?$/i.test(x)) return TERRA; return x === '' || x === '=' ? null : (/^-?\d*([.,]\d*)?$/.test(x) ? parseFloat(x.replace(',', '.')) : NaN); };
+  const leggiCampo = x => { x = x.trim(); if (es === 'stacco' && /^t(erra)?$/i.test(x)) return TERRA; if (es === 'stacco' && /^auto$/i.test(x)) return null; return x === '' || x === '=' ? null : (/^-?\d*([.,]\d*)?$/.test(x) ? parseFloat(x.replace(',', '.')) : NaN); };
   const testo = () => righe.map(r => [num(r.t), ...CH.map(n => r.v[n] === null ? '=' : num(r.v[n]))].join(' | ')).join('\n');
   function aggiornaChiavi() {
     const errori = [];
@@ -1856,7 +1856,7 @@
     if (righe.length < 2) errori.push('servono almeno 2 divisioni');
     elErr.textContent = errori.join(' · ');
     if (errori.length) return false;
-    chiavi = righe.map(r => ({ t: r.t, ...Object.fromEntries(CH.map(n => [n, r.v[n] === null ? R0[n] : r.v[n]])) })).sort((a, b) => a.t - b.t);
+    chiavi = righe.map(r => ({ t: r.t, ...Object.fromEntries(CH.map(n => [n, r.v[n] === null ? (es === 'stacco' && n === 'caviglia' ? TERRA : R0[n]) : r.v[n]])) })).sort((a, b) => a.t - b.t);
     document.getElementById('scrub').max = chiavi[chiavi.length - 1].t;
     if (document.activeElement !== elCop) elCop.value = testo();
     return true;
@@ -1885,7 +1885,7 @@
       const campi = [['t', r.t], ...CH.map(n => [n, r.v[n]])];
       for (const [k, v] of campi) {
         const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.value = num(v); inp.dataset.k = k;
-        inp.placeholder = k === 't' ? 's' : '='; inp.title = k === 't' ? 'Tempo (secondi)' : `${NOMI[k]} (gradi; vuoto = stazione eretta${es === 'stacco' ? ', terra = sbarra a terra' : ''})`;
+        inp.placeholder = k === 't' ? 's' : '='; inp.title = k === 't' ? 'Tempo (secondi)' : `${NOMI[k]} (gradi; vuoto = ${es === 'stacco' && k === 'caviglia' ? 'caviglia dall’equilibrio' : 'stazione eretta'}${es === 'stacco' ? ', terra = sbarra a terra' : ''})`;
         if (k === 't') inp.className = 'tt';
         inp.addEventListener('pointerdown', e => { if (sel !== i) { e.preventDefault(); seleziona(i); } });     // primo tocco: seleziona (niente tastiera)
         inp.onfocus = () => { if (sel !== i) seleziona(i); };
@@ -1906,7 +1906,7 @@
     });
     if (uiPronta) aggiornaBraccia();
   }
-  function valoreRiga(n, x) { return Math.abs(x - R0[n]) < 0.05 ? null : Math.round(x * 2) / 2; }
+  function valoreRiga(n, x) { return es === 'stacco' && n === 'caviglia' ? Math.round(x * 2) / 2 : Math.abs(x - R0[n]) < 0.05 ? null : Math.round(x * 2) / 2; }
   document.getElementById('copQui').onclick = () => {
     const t = Math.round(tCorr * 100) / 100, gia = righe.findIndex(r => Math.abs(r.t - t) < 0.005);
     if (gia >= 0) { seleziona(gia); return; }
@@ -1989,11 +1989,19 @@
   // La correzione si divide tra bacino, tronco, caviglia e braccia nelle percentuali scelte; chi arriva al limite si ferma e il resto lo fanno gli altri.
   const PASSO = { spost: 10, tronco: 2, caviglia: 2, braccia: 5 };
   const LIMG = { spost: [-400, 400], tronco: [-10, 80], caviglia: [-10, 50], braccia: [-20, 180] };
-  // ----- stacco: il copione dà ginocchio e tronco; la caviglia la decide l'equilibrio, la sbarra la decidono braccia e gambe -----
-  function equilibraStacco(ist, c, gin, tronco) {
+  // ----- stacco: la caviglia può venire dal copione oppure dall'equilibrio -----
+  function cavigliaCopione(c, t) {
+    if (c.cavigliaStacco === 'equilibrio' || !chiavi.length) return null;
+    let i = 0; while (i < chiavi.length - 2 && t > chiavi[i + 1].t) i++;
+    const a = chiavi[i].caviglia, b = chiavi[i + 1].caviglia;
+    if (a === TERRA || b === TERRA) return null; // auto in almeno uno dei due estremi
+    return a + (b - a) * liscio(clamp((t - chiavi[i].t) / Math.max(chiavi[i + 1].t - chiavi[i].t, 1e-6), 0, 1));
+  }
+  function equilibraStacco(ist, c, gin, tronco, cavForzata = null) {
     // Le prove e i risultati in cache devono dare la stessa soluzione a parità di ginocchio e tronco.
     dimentica(ist, true);
     const val = cav => { ist._rapido = true; posa({ caviglia: cav, ginocchio: gin, tronco, braccia: 0 }, ist, c); ist._rapido = false; const b = baricentro(ist, c); return { b, e: b.G.z - (b.zT + c.puntoPiede / 100 * (b.zP - b.zT)) }; };
+    if (Number.isFinite(cavForzata)) { const r = val(cavForzata); return { cav: cavForzata, b: r.b, e: r.e, y: ist._barra.y }; }
     let x0 = ist._cav ?? 10, r0 = val(x0), x1 = x0 - r0.e / 12, r1 = r0;
     if (Math.abs(r0.e) > 0.3) { r1 = val(x1);
       for (let it = 0; it < 12 && Math.abs(r1.e) > 0.3; it++) { let x2 = Math.abs(r1.e - r0.e) > 1e-6 ? x1 - r1.e * (x1 - x0) / (r1.e - r0.e) : x1 + 0.5; x2 = clamp(x2, x1 - 8, x1 + 8); x0 = x1; r0 = r1; x1 = clamp(x2, -25, 45); r1 = val(x1); }
@@ -2005,10 +2013,10 @@
     ist._cav = x1; return { cav: x1, b: r1.b, e: r1.e, y: ist._barra.y };
   }
   // inclinazione del tronco che mette le mani sulla sbarra ferma a terra, con quel ginocchio
-  function troncoTerra(ist, c, gin) {
-    const { preset, ...r } = c, ch = JSON.stringify([gin, r], (k, v) => k[0] === '_' ? undefined : v); ist._tt = ist._tt || {};
+  function troncoTerra(ist, c, gin, cavForzata = null) {
+    const { preset, ...r } = c, ch = JSON.stringify([gin, cavForzata, r], (k, v) => k[0] === '_' ? undefined : v); ist._tt = ist._tt || {};
     if (ist._tt[ch] !== undefined) return ist._tt[ch];
-    const yT = altezzaTerra(c), f = t => equilibraStacco(ist, c, gin, t).y - yT;
+    const yT = altezzaTerra(c), f = t => equilibraStacco(ist, c, gin, t, cavForzata).y - yT;
     // si parte col tronco alto e si scende finché le mani arrivano alla sbarra, poi si affina tra gli ultimi due valori
     let a = 10, fa = f(a), b = a, fb = fa;
     while (fb > 0 && b < 95) { a = b; fa = fb; b += 7; fb = f(b); }
@@ -2023,8 +2031,9 @@
   function partenza(ist, c) {
     const { preset, ...r } = c, ch = JSON.stringify(r, (k, v) => k[0] === '_' ? undefined : v); ist._pt = ist._pt || {};
     if (ist._pt[ch]) return ist._pt[ch];
+    const cavForzata = c.cavigliaStacco === 'equilibrio' ? null : cavigliaCopione(c, 0);
     const neutro = !c.retro && !c.dorso && !c.scapole, base = neutro || c.regola === 'braccio' ? null : partenza(ist, { ...c, ...NEUTRO, regola: 'braccio' });
-    const f = g => { const t = troncoTerra(ist, c, g); equilibraStacco(ist, c, g, t); return { g, t, e: !base ? ist.misure.braccio_vert - c.inclBraccio : c.regola === 'tronco' ? (t - base.t) / 2 : 0 }; };
+    const f = g => { const t = troncoTerra(ist, c, g, cavForzata); equilibraStacco(ist, c, g, t, cavForzata); return { g, t, e: !base ? ist.misure.braccio_vert - c.inclBraccio : c.regola === 'tronco' ? (t - base.t) / 2 : 0 }; };
     let a = f(base ? base.g : 65), q = a;
     if (Math.abs(a.e) > 0.05) {
       let b = f(clamp(a.g + clamp(a.e * 2.4, -25, 25) + 0.01, 10, 125)); q = b;
@@ -2041,6 +2050,19 @@
     const i = PROVA, z = partenza(i, { ...c, ...NEUTRO }), q = curve(c), solo = { ...c, influenza: 'separate', ...NEUTRO };
     const d = o => { const r = partenza(i, o); return { ok: r.ok, ...Object.fromEntries(COL.map(([k]) => [k, r.m[k] - z.m[k]])) }; };
     return { base: z.m, righe: [[`Lombare ${q.lombare.toFixed(0)}°`, d({ ...solo, retro: q.lombare })], [`Dorsale ${q.dorsale.toFixed(0)}°`, d({ ...solo, dorso: q.dorsale })], [`Scapole ${c.scapole}°`, d({ ...solo, scapole: c.scapole })], ['Insieme', d(c)]] };
+  }
+  function troncoCompensaStacco(ist, c, gin, cav, iniziale) {
+    const errore = t => equilibraStacco(ist, c, gin, t, cav).e;
+    let a = -10, fa = errore(a), b = a, fb = fa, trovato = false, best = { t: a, e: Math.abs(fa) };
+    for (let t = -5; t <= 95; t += 5) { const ft = errore(t); if (Math.abs(ft) < best.e) best = { t, e: Math.abs(ft) }; if (fa * ft <= 0) { b = t; fb = ft; trovato = true; break; } a = t; fa = ft; }
+    if (!trovato) return best.t;
+    let t = clamp(iniziale, a, b);
+    for (let it = 0; it < 18; it++) {
+      t = (a + b) / 2; const ft = errore(t);
+      if (Math.abs(ft) < 0.3) break;
+      if (fa * ft <= 0) { b = t; fb = ft; } else { a = t; fa = ft; }
+    }
+    return t;
   }
   let tContr = 0, cContr = '';
   function disegnaContributiSe() { const c = JSON.stringify(cfg[modo === 'B' ? 'B' : 'A']); if (c !== cContr) { cContr = c; disegnaContributi(); } }
@@ -2066,18 +2088,21 @@
   const PROVA = { nome: 'A', SEG: new Proxy({}, { get: (o, k) => (o[k] = o[k] || { matrix: new M4() }) }), misure: {}, posti: {} };
   function posaStacco(p, ist, c) {
     aggiornaVolumi(ist, c); riferimento(c);
+    const cav = c.cavigliaStacco === 'equilibrio' ? null : (p.t !== undefined ? cavigliaCopione(c, p.t) : Number.isFinite(p.caviglia) ? p.caviglia : null);
     let gin = p.ginocchio, tr = p.tronco;
     if (p.t !== undefined) {
       const T = chiavi.map(k => k.t);
       const G = chiavi.map(k => k.ginocchio === TERRA ? partenza(ist, c).g : k.ginocchio);
-      const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, c).t : troncoTerra(ist, c, G[i])) : k.tronco);
+      const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, c).t : troncoTerra(ist, c, G[i], Number.isFinite(k.caviglia) && c.cavigliaStacco !== 'equilibrio' ? k.caviglia : null)) : k.tronco);
       const passa = tipoPasso === 'continua' ? pchip : aFermate; gin = passa(T, G, p.t); tr = passa(T, Y, p.t);
-    } else { if (gin === TERRA) gin = partenza(ist, c).g; if (tr === TERRA) tr = troncoTerra(ist, c, gin); }
-    let r = equilibraStacco(ist, c, gin, tr); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
-    if (r.y < yT - 1) { tr = troncoTerra(ist, c, Math.round(gin * 2) / 2); r = equilibraStacco(ist, c, gin, tr); ist.misure.sottoTerra = true; }      // i dischi non entrano nel pavimento
-    ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { ginocchio: gin, tronco: tr };
-    ist.misure.corr_info = { somma: 1, attivi: ['caviglia'], saturi: [] };
-    Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: r.e });
+    } else { if (gin === TERRA) gin = partenza(ist, c).g; if (tr === TERRA) tr = troncoTerra(ist, c, gin, cav); }
+    if (Number.isFinite(cav) && c.cavigliaStacco === 'copioneTronco') tr = troncoCompensaStacco(ist, c, gin, cav, tr);
+    let r = equilibraStacco(ist, c, gin, tr, cav); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
+    if (!Number.isFinite(cav) && r.y < yT - 1) { tr = troncoTerra(ist, c, Math.round(gin * 2) / 2); r = equilibraStacco(ist, c, gin, tr); ist.misure.sottoTerra = true; }      // i dischi non entrano nel pavimento
+    if (Number.isFinite(cav) && r.y < yT - 1) ist.misure.sottoTerra = true;
+    ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { caviglia: r.cav, ginocchio: gin, tronco: tr };
+    ist.misure.corr_info = Number.isFinite(cav) ? { somma: 0, attivi: [], saturi: [] } : { somma: 1, attivi: ['caviglia'], saturi: [] };
+    Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: Number.isFinite(cav) && c.cavigliaStacco === 'copioneTronco' ? r.e : Number.isFinite(cav) ? undefined : r.e });
     disegnaBaricentro(ist, c, r.b, r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT));
   }
   function posaModello(p, ist, c) {
@@ -2194,6 +2219,11 @@
   },
   "stIncl": "Inclinazione dell’asse usato per la sottoastragalica. Modifica l’accoppiamento fra piede, tibia e ginocchio.",
   "stDev": "Orientamento mediale dell’asse usato per la sottoastragalica. È un parametro geometrico dell’asse, non la pronazione del piede.",
+  "stacco.cavigliaStacco": {
+    "equilibrio": "La caviglia resta calcolata dall’equilibrio, come nella versione precedente: il baricentro viene portato verso il punto del piede impostato.",
+    "copione": "La tibia segue il valore numerico del copione. La sbarra resta a filo della gamba e le braccia restano tese; il baricentro viene mostrato dove cade e viene segnalato se esce dal piede.",
+    "copioneTronco": "La tibia segue il copione e il tronco si ricalcola per riportare il baricentro verso il punto del piede. Se la geometria non consente entrambe le condizioni, resta visibile l’errore residuo."
+  },
   "retro": "Massima retroversione del bacino nello squat. Entra gradualmente fra le due soglie di flessione tronco–coscia; la colonna lombare compensa la rotazione.",
   "retroInizio": "Soglia di flessione tronco–coscia oltre la quale inizia la retroversione. Il modello la valuta prima delle correzioni dell’equilibrio.",
   "retroPiena": "Soglia di flessione tronco–coscia alla quale la retroversione raggiunge il massimo impostato.",
@@ -2289,6 +2319,7 @@
     { k: 'astragalo', scelte: [['piede', 'Astragalo fermo col piede (rigido)'], ['cupola', 'Astragalo segue la tibia (v4)'], ['inman', 'Sottoastragalica sull\'asse di Inman']] },
     { k: 'stIncl', min: 20, max: 65, step: 1, nome: 'Asse sottoastragalica: inclinazione', fmt: gradi, se: c => c.astragalo === 'inman' },
     { k: 'stDev', min: 0, max: 45, step: 1, nome: 'Asse sottoastragalica: deviazione mediale', fmt: gradi, se: c => c.astragalo === 'inman' },
+    { es: 'stacco', k: 'cavigliaStacco', scelte: [['equilibrio', 'Caviglia: dall’equilibrio'], ['copione', 'Caviglia: dal copione'], ['copioneTronco', 'Dal copione, il tronco compensa']] },
     { es: 'squat', sez: 'Bacino e colonna lombare', id: 'bacino', ries: c => c.retro ? `retroversione ${c.retro}°` : 'bacino fermo' },
     { es: 'squat', k: 'retro', min: 0, max: 30, step: 1, nome: 'Retroversione massima del bacino', fmt: gradi },
     { es: 'squat', k: 'retroInizio', min: 60, max: 140, step: 1, nome: 'Inizia a (flessione tronco–coscia)', fmt: gradi, se: c => c.retro > 0 },
@@ -2497,7 +2528,11 @@
       if (c.tessuti === 'segnala' && ts.ancaComp > kMax) out.push(`Addome e cosce si compenetrano oltre la compressione scelta (${f0(ts.ancaComp)}% contro ${kMax}%): una persona con questo addome dovrebbe tenere il tronco più dritto o allargare i piedi.`);
       if (c.pesoKg > (c.sesso === 'm' ? 124 : 98) || c.pesoKg < (c.sesso === 'm' ? 58 : 47)) out.push(`Peso fuori dall'intervallo di ANSUR II (1°–99° percentile ${c.sesso === 'm' ? '58–124' : '47–98'} kg): circonferenze e contatti dei tessuti sono un'estrapolazione.`);
     }
-    if (c.equilibrio === 'vincolato') {
+    const cavigliaLiberaStacco = c.bilanciere === 'terra' && c.cavigliaStacco && c.cavigliaStacco !== 'equilibrio';
+    if (cavigliaLiberaStacco) {
+      if (m.bar_fuori) out.push(`Baricentro fuori dalla base d'appoggio (${f0(m.bar_perc)}% del piede${m.bar_perc > 100 ? ', oltre la punta' : ', dietro il tallone'}): con la caviglia imposta dal copione questa posa porterebbe il peso ${m.bar_perc > 100 ? 'in avanti' : 'all\'indietro'}.`);
+      if (c.cavigliaStacco === 'copioneTronco' && m.corr_errore !== undefined && Math.abs(m.corr_errore) > 5) out.push(`Il tronco non riesce a riportare il baricentro al ${f0(c.puntoPiede)}% del piede: resta al ${f0(m.bar_perc)}% (errore ${f0(Math.abs(m.corr_errore))} mm) con questa caviglia imposta.`);
+    } else if (c.equilibrio === 'vincolato') {
       if (!info.somma) out.push('Equilibrio vincolato ma tutti i compensi (bacino, tronco, caviglia, braccia) sono a 0%: il modello non ha niente da muovere per spostare il baricentro. Dai una percentuale ad almeno uno.');
       else if (m.corr_errore !== undefined && Math.abs(m.corr_errore) > 5) {
         const verso = m.corr_errore > 0 ? 'troppo avanti' : 'troppo indietro';

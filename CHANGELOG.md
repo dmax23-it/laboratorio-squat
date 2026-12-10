@@ -2,6 +2,16 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Caviglia regolabile nello stacco
+
+- Richiesta: aggiungere la caviglia al copione dello stacco, mantenendo `auto`/vuoto come comportamento precedente basato sull’equilibrio.
+- `pagina/laboratorio.js`: il copione dello stacco ora ha i canali `caviglia | ginocchio | tronco`; il testo `auto`, vuoto o `=` lascia la caviglia a `equilibraStacco`.
+- Aggiunta la regola `Caviglia: dall’equilibrio / dal copione / dal copione, il tronco compensa`. Nel primo caso la posa resta quella precedente. Nel secondo la tibia segue il numero del copione, la sbarra continua a seguire `profiloGambe` e le braccia restano tese; il baricentro viene mostrato e viene segnalato se esce dal piede. Nel terzo il tronco cerca di compensare il baricentro; se la geometria non basta, viene mostrato l’errore residuo.
+- `partenza()` e `contributi()` tengono conto di una caviglia numerica anche quando ginocchio e tronco sono `terra`.
+- Ricostruiti `index.html` e `pagina/laboratorio.html`.
+- Verifiche: `node --check pagina/laboratorio.js`; Chromium su copione con caviglia 20–30°, modalità dal copione, modalità con compenso del tronco e modalità automatica; nessun errore JavaScript. La modalità dal copione ha mostrato il baricentro fuori dal piede come previsto dal test.
+- Limite: il compenso del tronco è geometrico; quando non esiste una soluzione nel campo del tronco, sceglie la posa con errore minore e lo segnala.
+
 ## 10 dicembre 2026 — Controlli nella scena e spiegazioni
 
 - Richiesta: avere velocità accanto alla barra del tempo, avanti/indietro per fotogramma e spiegazioni delle etichette poco chiare.
