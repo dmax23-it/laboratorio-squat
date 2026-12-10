@@ -1102,8 +1102,9 @@
   const centro = box.getCenter(new V3()), alt = box.max.y - box.min.y;
   const VISTE = { 'Lato dx': [-1, 0.05, 0], 'Fronte': [0, 0.05, 1], '3/4 dx': [-0.75, 0.2, 0.65], 'Dietro': [0, 0.05, -1], 'Lato sx': [1, 0.05, 0] };
   function vista(nome) {
-    if (modo !== 'affiancati' && camera.aspect < 0.8) {      // schermo verticale (telefono): inquadra tutto il movimento
-      vistaVideo(nome, 1.38, -0.05);     // spazio per etichette in alto e barra del tempo in basso
+    if (modo !== 'affiancati' && camera.aspect < 1.2) {      // schermo verticale o stretto (telefono, finestra piccola): inquadra tutto il movimento
+      if (camera.aspect < 0.8) vistaVideo(nome, 1.38, -0.05);     // spazio per etichette in alto e barra del tempo in basso
+      else vistaVideo(nome, 1.2, -0.03);
       document.querySelectorAll('#viste button').forEach(b => b.classList.toggle('on', b.textContent === nome));
       return;
     }
