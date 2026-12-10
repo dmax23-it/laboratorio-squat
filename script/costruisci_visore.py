@@ -163,6 +163,8 @@ dati = {
 }
 if (src / "centri.json").exists():
     dati["centri"] = json.loads((src / "centri.json").read_text())
+if (src / "pelle_tronco.json").exists():   # profilo della pelle dove appoggia il bilanciere (script/pelle_appoggio.py)
+    dati["pelle"] = json.loads((src / "pelle_tronco.json").read_text())
 html = modello.read_text(encoding="utf-8")
 # codice in un file a parte (es. pagina/laboratorio.js per pagina/laboratorio_modello.html)
 js = modello.with_name(modello.stem.replace("_modello", "") + ".js")
