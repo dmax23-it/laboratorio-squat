@@ -1484,7 +1484,8 @@
     // --- bacino e colonna lombare: retroversione oltre una soglia di flessione d'anca ---
     const trR = C.T1.clone().sub(Mr).applyMatrix4(new M4().extractRotation(Mt)).normalize();
     const ancaRigida = s => deg(trR.angleTo(gam[s].H.clone().sub(gam[s].K).normalize()));
-    const phi0 = (ancaRigida('dx') + ancaRigida('sx')) / 2;
+    // Nello squat l'equilibrio non deve spostare la soglia che attiva la retroversione.
+    const phi0 = p._phiRetro ?? (ancaRigida('dx') + ancaRigida('sx')) / 2;
     const stacco = c.bilanciere === 'terra';
     let xr, rho, tau = 0, collo = 0, Mb, Mtor;
     if (!stacco) {
@@ -1763,7 +1764,7 @@
         margineDita: m.margineDita, polso: m.polso, deviazione: m.deviazione, pronazione: m.pronazione, radioUlna: m.radioUlna, erroreRadio: m.erroreRadio, mcp: m.mcp, pip: m.pip, dip: m.dip, ditaSenzaContatto: m.ditaSenzaContatto, palmoSpinto: m.palmoSpinto, distacco_anca: Math.max(0, m.dist - tb[s].g[0].D),
       };
     }
-    misure.retroversione = rho; misure.dorsale = tau; misure.collo = collo;
+    misure.phi0 = phi0; misure.retroversione = rho; misure.dorsale = tau; misure.collo = collo;
     { // linea anca–spalla sull'orizzontale e angoli dei segmenti come in Escamilla 2000/2001; margine mediale della scapola–spinose
       const S = posti.spalla_dx, H = gam.dx.H, K = gam.dx.K, A = gam.dx.A, el = (a, b) => deg(Math.atan2(b.y - a.y, b.z - a.z));
       misure.esc = { tronco: el(H, S), coscia: el(K, H), tibia: el(A, K), levaCav: ist._barra ? ist._barra.z - A.z : undefined };
@@ -1938,6 +1939,8 @@
   const LIMG = { spost: [-400, 400], tronco: [-10, 80], caviglia: [-10, 50], braccia: [-20, 180] };
   // ----- stacco: il copione dà ginocchio e tronco; la caviglia la decide l'equilibrio, la sbarra la decidono braccia e gambe -----
   function equilibraStacco(ist, c, gin, tronco) {
+    // Le prove e i risultati in cache devono dare la stessa soluzione a parità di ginocchio e tronco.
+    dimentica(ist, true);
     const val = cav => { ist._rapido = true; posa({ caviglia: cav, ginocchio: gin, tronco, braccia: 0 }, ist, c); ist._rapido = false; const b = baricentro(ist, c); return { b, e: b.G.z - (b.zT + c.puntoPiede / 100 * (b.zP - b.zT)) }; };
     let x0 = ist._cav ?? 10, r0 = val(x0), x1 = x0 - r0.e / 12, r1 = r0;
     if (Math.abs(r0.e) > 0.3) { r1 = val(x1);
@@ -1955,7 +1958,7 @@
     if (ist._tt[ch] !== undefined) return ist._tt[ch];
     const yT = altezzaTerra(c), f = t => equilibraStacco(ist, c, gin, t).y - yT;
     // si parte col tronco alto e si scende finché le mani arrivano alla sbarra, poi si affina tra gli ultimi due valori
-    ist._cav = 12; let a = 10, fa = f(a), b = a, fb = fa;
+    let a = 10, fa = f(a), b = a, fb = fa;
     while (fb > 0 && b < 95) { a = b; fa = fb; b += 7; fb = f(b); }
     let t = b;
     if (fa > 0 && fb <= 0) for (let it = 0; it < 24; it++) { t = it % 3 === 2 ? (a + b) / 2 : a + (b - a) * fa / (fa - fb); const ft = f(t); if (Math.abs(ft) < 0.3) break; if (ft > 0) { a = t; fa = ft; } else { b = t; fb = ft; } }
@@ -1970,12 +1973,12 @@
     if (ist._pt[ch]) return ist._pt[ch];
     const neutro = !c.retro && !c.dorso && !c.scapole, base = neutro || c.regola === 'braccio' ? null : partenza(ist, { ...c, ...NEUTRO, regola: 'braccio' });
     const f = g => { const t = troncoTerra(ist, c, g); equilibraStacco(ist, c, g, t); return { g, t, e: !base ? ist.misure.braccio_vert - c.inclBraccio : c.regola === 'tronco' ? (t - base.t) / 2 : 0 }; };
-    let a = f(base ? base.g : ist._gp ?? 65), q = a;
+    let a = f(base ? base.g : 65), q = a;
     if (Math.abs(a.e) > 0.05) {
       let b = f(clamp(a.g + clamp(a.e * 2.4, -25, 25) + 0.01, 10, 125)); q = b;
       for (let it = 0; it < 9 && Math.abs(q.e) > 0.05; it++) { const d = b.e - a.e; const g = clamp(Math.abs(d) > 1e-6 ? b.g - b.e * (b.g - a.g) / d : b.g + 2, Math.max(10, b.g - 25), Math.min(125, b.g + 25)); q = f(g); a = b; b = q; }
     }
-    ist._gp = q.g; q.ok = Math.abs(q.e) < 0.5;
+    q.ok = Math.abs(q.e) < 0.5;
     const m = ist.misure; q.m = { anche: m.anche_altezza, tronco: q.t, linea: m.esc.tronco, anca: m.dx.anca_bacino, ginocchio: m.dx.ginocchio, caviglia: m.dx.caviglia, leva: m.leva_anca };
     if (Object.keys(ist._pt).length > 120) ist._pt = {};
     return (ist._pt[ch] = q);
@@ -2013,9 +2016,9 @@
     aggiornaVolumi(ist, c); riferimento(c);
     let gin = p.ginocchio, tr = p.tronco;
     if (p.t !== undefined) {
-      const T = chiavi.map(k => k.t), cav = ist._cav;
+      const T = chiavi.map(k => k.t);
       const G = chiavi.map(k => k.ginocchio === TERRA ? partenza(ist, c).g : k.ginocchio);
-      const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, c).t : troncoTerra(ist, c, G[i])) : k.tronco); ist._cav = cav;
+      const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, c).t : troncoTerra(ist, c, G[i])) : k.tronco);
       const passa = tipoPasso === 'continua' ? pchip : aFermate; gin = passa(T, G, p.t); tr = passa(T, Y, p.t);
     } else { if (gin === TERRA) gin = partenza(ist, c).g; if (tr === TERRA) tr = troncoTerra(ist, c, gin); }
     let r = equilibraStacco(ist, c, gin, tr); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
@@ -2026,12 +2029,15 @@
     disegnaBaricentro(ist, c, r.b, r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT));
   }
   function posaModello(p, ist, c) {
+    // Ogni fotogramma parte dallo stesso stato, anche dopo copia o salti del tempo.
+    dimentica(ist, true);
     if (c.bilanciere === 'terra') return posaStacco(p, ist, c);
     aggiornaVolumi(ist, c);
     const W = { spost: c.wBacino, tronco: c.wTronco, caviglia: c.wCaviglia, braccia: c.wBraccia };
     const somma = Object.values(W).reduce((a, b) => a + b, 0);
+    let phiRetro;      // flessione d'anca prima dei compensi dell'equilibrio, fissa per questo fotogramma
     const valuta = d => {
-      const q = { ...p, spost: clamp(d.spost, ...LIMG.spost) };
+      const q = { ...p, _phiRetro: phiRetro, spost: clamp(d.spost, ...LIMG.spost) };
       for (const k of ['tronco', 'caviglia', 'braccia']) q[k] = clamp(p[k] + d[k], ...LIMG[k]);
       // posaT può raddrizzare il tronco (addome contro le cosce) a ogni valutazione, con la flessione d'anca di quel momento
       ist._rapido = true; const qq = posaT(q, ist, c); ist._rapido = false; return { b: baricentro(ist, c), q: qq, qv: q };
@@ -2039,13 +2045,18 @@
     const zero = { spost: 0, tronco: 0, caviglia: 0, braccia: 0 };
     ist._limT = null;      // limiti dei tessuti ricalcolati per questo fotogramma
     let r = valuta(zero), target = null, corr = null;
+    // Vicino all'estensione la catena può richiedere un affinamento prima di fissare phi0.
+    // Tolleranza numerica, non un limite articolare; nessun dato del fotogramma precedente.
+    for (let it = 0; it < 3; it++) {
+      const prima = ist.misure.phi0; r = valuta(zero);
+      if (Math.abs(ist.misure.phi0 - prima) < 1e-4) break;
+    }
+    phiRetro = ist.misure.phi0;
     if (c.equilibrio === 'vincolato' && somma > 0) {
       target = r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT);
-      // sensibilità del baricentro ai compensi: riusate dal fotogramma precedente se la configurazione è la stessa
-      const chiave = JSON.stringify([W, c.bilanciere, c.caricoKg, c.pesoKg, c.sesso, c.presa, c.testa, c.protFront, Math.sign(target - r.b.G.z)]);
-      const dir = {}, r0 = r, riusa = !!(ist._eq && ist._eq.chiave === chiave) && !(ist.misure.tess && ist.misure.tess.rid.tronco > 0.5);   // col tronco fermato dai tessuti le sensibilità cambiano: si ricalcolano
-      if (riusa) Object.assign(dir, ist._eq.dir);
-      else for (const k of Object.keys(W)) {
+      // Sensibilità ricalcolate dalla posa corrente: nessuna dipendenza da regole o fotogrammi precedenti.
+      const dir = {}, r0 = r;
+      for (const k of Object.keys(W)) {
         dir[k] = 0; if (!W[k]) continue;
         const h = PASSO[k] * Math.sign(target - r.b.G.z || 1);     // sensibilità nella direzione che serve (dall'altra parte può esserci un limite)
         const gk = (valuta({ ...zero, [k]: h }).b.G.z - r.b.G.z) / h;
@@ -2061,14 +2072,12 @@
         const l2 = Math.abs(e1 - e0) > 1e-6 ? l1 - e1 * (l1 - l0) / (e1 - e0) : l1 - e1;
         l0 = l1; e0 = e1; l1 = clamp(l2, -2000, 2000); e1 = err(l1);
       }
-      // se la convergenza è stata lenta, al prossimo fotogramma le sensibilità si ricalcolano
-      ist._eq = it <= 3 && Math.abs(e1) <= 0.5 ? { chiave, dir: { ...dir } } : null;
       if (Math.abs(e1) > Math.abs(best.e) + 0.5) { r = best.r; e1 = best.e; }
       corr = { spost: r.q.spost, tronco: r.q.tronco - p.tronco, caviglia: r.q.caviglia - p.caviglia, braccia: r.q.braccia - p.braccia, errore: e1 };
     }
     // posa finale con la ricerca completa della mano (durante il risolutore la mano tiene la rotazione precedente)
     // posa finale completa (mano con la ricerca completa, contatti dei tessuti ricalcolati)
-    { const qv = r.qv || r.q, qq = posaT(qv, ist, c); r = { b: baricentro(ist, c), q: qq };
+    { const qv = { ...(r.qv || r.q), _phiRetro: phiRetro }, qq = posaT(qv, ist, c); r = { b: baricentro(ist, c), q: qq };
       // rispetto alla posa voluta (copione + equilibrio): quanto hanno tolto i tessuti
       if (ist.misure.tess) { ist.misure.tess.rid = { gin: Math.max(0, qv.ginocchio - qq.ginocchio), tronco: Math.max(0, qv.tronco - qq.tronco) };
         if (ist.misure.tess.rid.tronco > 0.5) ist.misure.tess.bloccoTronco = qq.tronco; } }
@@ -2182,7 +2191,7 @@
         const d = document.createElement('div'); d.className = 'scelte';
         for (const [v, t] of r.scelte) {
           const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', c[r.k] === v);
-          b.onclick = () => { c[r.k] = v; c.preset = null; disegnaRegole(); rifai(); };
+          b.onclick = () => { c[r.k] = v; c.preset = null; dimentica(IST[scheda]); disegnaRegole(); rifai(); };
           d.appendChild(b);
         }
         box.appendChild(d);
@@ -2192,7 +2201,7 @@
       const d = document.createElement('div'); d.className = 'cursore';
       d.innerHTML = `<label>${r.nome}<b>${r.fmt(c[r.k], c)}</b></label><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${c[r.k]}">`;
       const inp = d.querySelector('input');
-      inp.oninput = () => { c[r.k] = parseFloat(inp.value); c.preset = null; d.querySelector('b').textContent = r.fmt(c[r.k], c); aggiornaRies();
+      inp.oninput = () => { c[r.k] = parseFloat(inp.value); c.preset = null; dimentica(IST[scheda]); d.querySelector('b').textContent = r.fmt(c[r.k], c); aggiornaRies();
         document.querySelectorAll('#preset button').forEach(b => b.classList.remove('on')); rifai(); };
       box.appendChild(d);
     }
@@ -2204,7 +2213,7 @@
     b.onclick = () => { scheda = k; disegnaRegole(); }; document.getElementById('schede').appendChild(b);
   }
   const elPreset = document.getElementById('preset');
-  function applicaPreset(k, n, regole) { Object.assign(cfg[k], regole, { preset: n }); disegnaRegole(); rifai(); }
+  function applicaPreset(k, n, regole) { Object.assign(cfg[k], regole, { preset: n }); dimentica(IST[k]); disegnaRegole(); rifai(); }
   function disegnaPreset() {
     elPreset.innerHTML = '';
     for (const n of Object.keys(PRESET)) {
@@ -2212,7 +2221,7 @@
       b.onclick = () => applicaPreset(scheda, n, PRESET[n]); elPreset.appendChild(b);
     }
     const b = document.createElement('button'); b.textContent = 'Copia nell\'altro';
-    b.onclick = () => { const o = scheda === 'A' ? 'B' : 'A'; Object.assign(cfg[o], cfg[scheda]); rifai(); etichette(); };
+    b.onclick = () => { const o = scheda === 'A' ? 'B' : 'A'; Object.assign(cfg[o], cfg[scheda]); dimentica(IST[o]); rifai(); etichette(); };
     elPreset.appendChild(b);
   }
   function rifai() { if (pCorr) posaTutto(pCorr); }
@@ -2574,12 +2583,20 @@
   }
   function disegnaPassaggio() { document.querySelectorAll('#passaggio button').forEach(b => b.classList.toggle('on', b.dataset.i === tipoPasso)); }
   document.querySelectorAll('#passaggio button').forEach(b => { b.onclick = () => { tipoPasso = b.dataset.i; disegnaPassaggio(); if (!play) vaiA(tCorr); }; });
-  function dimentica(ist) { for (const k of Object.keys(ist)) if (k[0] === '_' && k !== '_volCh') delete ist[k]; for (const k of Object.keys(ist.misure)) delete ist.misure[k]; ist.qEff = null; }      // le soluzioni di partenza di un esercizio non servono all'altro
+  function dimentica(ist, conservaCalcoli = false) {
+    // Tra fotogrammi si conservano solo risultati indicizzati da tutti gli ingressi (stacco),
+    // volumi già costruiti e l'eventuale raccolta diagnostica. Al cambio di regola si svuotano anche i risultati.
+    for (const k of Object.keys(ist)) if (k[0] === '_' && k !== '_volCh' &&
+      !(conservaCalcoli && ['_pt', '_tt', '_dbgScan'].includes(k))) delete ist[k];
+    for (const k of Object.keys(ist.misure)) delete ist.misure[k];
+    ist.qEff = null;
+  }
+
   function cambiaEsercizio(n) {
     if (!ESER[n]) return;
     if (n !== es) { Object.assign(ESER[es], { cfg: { A: cfg.A, B: cfg.B }, righe, tipoPasso, modo, t: tCorr }); }
     const e = ESER[n]; es = n; CH = e.CH; PRESET = PRESETS[n]; cfg.A = e.cfg.A; cfg.B = e.cfg.B; tipoPasso = e.tipoPasso; sel = -1;
-    righe = e.righe || daArray(e.DEF); [IST.A, IST.B, PROVA].forEach(dimentica); cContr = ''; pCorr = null;
+    righe = e.righe || daArray(e.DEF); [IST.A, IST.B, PROVA].forEach(ist => dimentica(ist)); cContr = ''; pCorr = null;
     for (const k of ESER.squat.CH) { cur[k].style.display = CH.includes(k) ? '' : 'none'; if (CH.includes(k)) { const i = cur[k].querySelector('input'); i.min = e.RANGE[k][0]; i.max = e.RANGE[k][1]; } }
     document.querySelectorAll('#esercizi button').forEach(b => b.classList.toggle('on', b.dataset.e === n));
     document.querySelectorAll('[data-es]').forEach(d => { d.style.display = d.dataset.es === n ? '' : 'none'; });
@@ -2712,8 +2729,8 @@
   window.squat = {
     esercizio: n => { if (n) cambiaEsercizio(n); return es; }, velocita: v => { if (v) velocita(v); return vel; }, archivio: () => ARCH, importa, esportaCopione: () => copioneCorrente('prova'), usaCopione, ESER, pulisciRegole,
     centro: D.centro, R0, cfg, PRESET, chiavi: () => chiavi, vista, vistaSu, vistaVideo, vaiA, inPlay,
-    modo: scegliModo, preset: (k, n) => { Object.assign(cfg[k], PRESET[n], { preset: n }); disegnaRegole(); rifai(); },
-    imposta: (k, o) => { Object.assign(cfg[k], o, { preset: null }); disegnaRegole(); rifai(); },
+    modo: scegliModo, preset: (k, n) => applicaPreset(k, n, PRESET[n]),
+    imposta: (k, o) => applicaPreset(k, null, o),
     prova: (g, t) => posaTutto({ ginocchio: g, tronco: t }), contributi: (o = {}) => contributi({ ...cfg.A, ...o }), profilo: i => [profiloGambe.dbg.zt[i], profiloGambe.dbg.teso[i]],
     get misure() { return IST.A.misure; }, scap: SCAP, escl: o => { Object.assign(ESCL, o); IST.A._limT = null; rifai(); }, barra0: (k, c = {}) => ['dx', 'sx'].map(s => BARRA[k](s, c).P.toArray()), centro: () => D.centro, mano0: () => ({ polso0: MANO.dx.polso0, dev0: MANO.dx.dev0, ang: MANO.dx.dita.map(d => d.riposo) }), scan: () => { IST.A._dbgScan = []; IST.A._th = {}; rifai(); const r = IST.A._dbgScan; IST.A._dbgScan = null; return r; }, posti: () => Object.fromEntries(Object.entries(IST.A.posti).map(([k, v]) => [k, v.toArray()])), misureB: () => IST.B.misure,
     segmenti: () => Object.fromEntries(Object.entries(IST.A.SEG).map(([k, g]) => [k, g.children.map(m => m.userData.f)])),
