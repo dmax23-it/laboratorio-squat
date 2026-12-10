@@ -1629,36 +1629,64 @@
       const zG = profiloGambe(SEG, c, R);
       ist._phi = ist._phi || { dx: stile.phi, sx: stile.phi }; ist._fb = ist._fb || { dx: new V3(0, -1, 0), sx: new V3(0, -1, 0) };
       ist._elv = ist._elv || { dx: 0, sx: 0 };      // presa mista: il braccio supinato è più lungo di qualche mm, la differenza la assorbono le spalle (1-2°)
-      let y = ist._barra ? ist._barra.y : C.S_dx ? C.S_dx.y - 600 : terra + 600, fin = null, cg;
-      for (let pass = 0; pass < 14; pass++) {
+      const cavigliaImpostata = Number.isFinite(p.caviglia) && c.cavigliaStacco !== 'equilibrio';
+      const yTerra = altezzaTerra(c), zTerra = zG(yTerra);
+      let y = ist._barra ? ist._barra.y : C.S_dx ? C.S_dx.y - 600 : terra + 600, z = zG(y), fin = null, cg;
+      const provaBraccia = (yy, zz) => {
         cg = { dx: cingolo('dx', ist._phi.dx), sx: cingolo('sx', ist._phi.sx) };
-        const z = zG(y); let err = 0; fin = {};
+        let err = 0; fin = {};
         for (const s of ['dx', 'sx']) {
           const g = L[s], h = MANO[s], lat = s === 'dx' ? -1 : 1, sgn = s === 'dx' ? 1 : -1, S = cg[s].S;
-          const sup = c.presaTipo === 'mista' && s === 'sx';                       // presa mista: mano sinistra supinata (palmo avanti)
-          const bm = new V3(-lat * (sup ? -1 : 1), 0, 0), u = ist._fb[s];           // bm: lungo la sbarra verso il pollice; u: mano in linea con l'avambraccio
+          const sup = c.presaTipo === 'mista' && s === 'sx';
+          const bm = new V3(-lat * (sup ? -1 : 1), 0, 0), u = ist._fb[s];
           const e = bm.clone().addScaledVector(u, -bm.dot(u)).normalize();
           const Rq = new M4().makeBasis(e, u, new V3().crossVectors(e, u)).multiply(new M4().makeBasis(h.e1, h.u, h.n).transpose());
           const ax = bm.clone().applyMatrix4(Rq.clone().transpose()), pal = h.pal.clone().normalize();
           const ob = -deg(Math.atan2(new V3().crossVectors(h.e1, ax).dot(pal), h.e1.dot(ax)));
-          ist._ob = ist._ob || {}; if (ist._ob[s] === undefined || Math.abs(ob - ist._ob[s]) > 4) ist._ob[s] = clamp(Math.round(ob / 5) * 5, -35, 35);      // isteresi: niente salti avanti e indietro
+          ist._ob = ist._ob || {}; if (ist._ob[s] === undefined || Math.abs(ob - ist._ob[s]) > 4) ist._ob[s] = clamp(Math.round(ob / 5) * 5, -35, 35);
           const ph = presaMano(s, R, comp, 0, undefined, ist._ob[s], stile.gancio);
           const di = h.dita[1], Mi = new M4(), qi = new V3();
           for (let j = 0; j < 3; j++) { qi.add(di.Cp[j].clone().applyMatrix4(Mi)); Mi.multiply(rotAttorno(di.a, ph.ang[1].a[j], di.Cp[j])); }
           qi.multiplyScalar(1 / 3).sub(ph.Lp);
-          const P0 = new V3(Mr.x + lat * presa - qi.clone().applyMatrix4(Rq).x, y, z);
+          const P0 = new V3(Mr.x + lat * presa - qi.clone().applyMatrix4(Rq).x, yy, zz);
           const Mh = new M4().makeTranslation(P0.x, P0.y, P0.z).multiply(Rq).multiply(new M4().makeTranslation(-ph.Lp.x, -ph.Lp.y, -ph.Lp.z));
           const W = h.W0.clone().applyMatrix4(Mh), k = braccioTeso(s, S, W, h.pal.clone().applyMatrix4(Rq), sup ? -PRON_TERRA : PRON_TERRA);
           const dy = (W.distanceTo(S) - k.portata) / Math.max(0.5, (S.y - W.y) / W.distanceTo(S)); err += dy / 2;
           fin[s] = { k, Mh, P0, ph, Rq, S, W, qi, sgn, h, g };
           ist._fb[s] = k.f1.clone(); ist._phi[s] = deg(k.d1.angleTo(giu));
         }
-        ist._barra = new V3(Mr.x, y, z);
         const dif = (fin.dx.k.manca - fin.sx.k.manca) / 2;
+        return { err, dif };
+      };
+      for (let pass = 0; pass < 14; pass++) {
+        const { err, dif } = provaBraccia(y, z);
+        ist._barra = new V3(Mr.x, y, z);
         if (Math.abs(err) < 0.15 && Math.abs(dif) < 0.15 && pass > 1) break;
         ist._elv.dx = clamp(ist._elv.dx - dif / 2.6, -5, 5); ist._elv.sx = -ist._elv.dx;
         y += clamp(err, -150, 150);
+        z = zG(y);
       }
+      let barraScivola = 0;
+      if (cavigliaImpostata && y > yTerra + 1) {
+        // Se la caviglia richiesta porta la sbarra sopra terra, si cerca la presa alla quota del pavimento.
+        // L'eventuale differenza sagittale è lo scivolamento: parte dal primo contatto del profilo della gamba.
+        y = yTerra; z = zTerra;
+        let q = provaBraccia(y, z);
+        for (let pass = 0; pass < 10; pass++) {
+          const dz = 40, q2 = provaBraccia(y, z + dz), der = (q2.err - q.err) / dz;
+          if (Math.abs(q.err) < 0.15 && Math.abs(q.dif) < 0.15) break;
+          const passo = Math.abs(der) > 1e-4 ? clamp(-q.err / der, -40, 40) : 40;
+          const nuovoZ = clamp(z + passo, zTerra, zTerra + 400);
+          if (Math.abs(nuovoZ - z) < 0.01) break;
+          z = nuovoZ;
+          q = provaBraccia(y, z);
+          ist._elv.dx = clamp(ist._elv.dx - q.dif / 2.6, -5, 5); ist._elv.sx = -ist._elv.dx;
+        }
+        barraScivola = Math.max(0, z - zTerra);
+        ist.misure.barra_scivola = barraScivola;
+        ist._barra = new V3(Mr.x, y, z);
+      } else ist.misure.barra_scivola = 0;
+      if (!cavigliaImpostata) ist.misure.barra_scivola = 0;
       for (const s of ['dx', 'sx']) {
         const { k, Mh, P0, ph, Rq, S, qi, h } = fin[s], f = k.f1;
         const nPal = h.pal.clone().applyMatrix4(Rq), uH = h.u.clone().applyMatrix4(Rq);
@@ -2547,6 +2575,7 @@
     }
     const cavigliaLiberaStacco = c.bilanciere === 'terra' && c.cavigliaStacco && c.cavigliaStacco !== 'equilibrio';
     if (cavigliaLiberaStacco) {
+      if (m.barra_scivola > 0.5) out.push(`La sbarra scivola in avanti di ${f0(m.barra_scivola)} mm per lasciare passare la tibia alla quota del pavimento: il copione imposta la caviglia e il contatto con la gamba richiede questo spostamento.`);
       if (m.bar_fuori) out.push(`Baricentro fuori dalla base d'appoggio (${f0(m.bar_perc)}% del piede${m.bar_perc > 100 ? ', oltre la punta' : ', dietro il tallone'}): con la caviglia imposta dal copione questa posa porterebbe il peso ${m.bar_perc > 100 ? 'in avanti' : 'all\'indietro'}.`);
       if (c.cavigliaStacco === 'copioneTronco' && m.corr_errore !== undefined && Math.abs(m.corr_errore) > 5) out.push(`Il tronco non riesce a riportare il baricentro al ${f0(c.puntoPiede)}% del piede: resta al ${f0(m.bar_perc)}% (errore ${f0(Math.abs(m.corr_errore))} mm) con questa caviglia imposta.`);
     } else if (c.equilibrio === 'vincolato') {

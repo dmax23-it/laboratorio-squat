@@ -2,6 +2,13 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Sbarra che scivola in avanti nello stacco
+
+- Richiesta: quando la caviglia impostata nel copione porta la tibia contro la sbarra a terra, consentire alla sbarra di scorrere in avanti e avvisare l'utente.
+- `pagina/laboratorio.js`: nella posa con caviglia numerica il risolutore mantiene l'asse della sbarra alla quota del pavimento e cerca la posizione sagittale a partire dal primo contatto del profilo geometrico della gamba. La misura `barra_scivola` e l'avviso mostrano lo spostamento calcolato; con caviglia automatica il comportamento resta invariato.
+- Verifiche: ricostruiti `index.html` e `pagina/laboratorio.html`; `node --check pagina/laboratorio.js`; test Chromium con copione `terra | terra`, caviglia 10–50° e nessun errore JavaScript.
+- Limite: il modello può segnalare anche che braccia o baricentro non rendono realizzabile la posa; il limite numerico interno della ricerca sagittale è solo di convergenza, non un valore anatomico.
+
 ## 10 dicembre 2026 — Più spazio alla scena sul telefono
 
 - Richiesta: rendere più grande la scena mobile e ridurre il riquadro di riproduzione.
