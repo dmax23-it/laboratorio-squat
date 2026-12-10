@@ -81,6 +81,51 @@
     #avvisi .dett { display: none; } #avvisi .aperto .dett { display: inline; }
     #avvisi div:not(.aperto)::after { content: ' (tocca per sapere perché)'; color: #fff; text-decoration: underline; }
   }
+  /* famiglie apribili */
+  details.fam { border-top: 1px solid var(--line); margin-top: 14px; }
+  details.fam > summary, details.gr > summary, details.sub2 > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; user-select: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details.fam > summary { padding: 12px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  details > summary::before { content: '›'; display: inline-block; width: 10px; font-size: 15px; line-height: 1; transition: transform .15s; color: var(--muted); }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details.fam > summary:hover, details.gr > summary:hover { color: var(--text); }
+  details.gr { background: #22272f; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; padding: 0 10px; }
+  details.gr > summary { padding: 9px 0; font-size: 13px; font-weight: 600; color: #c9d3de; min-height: 40px; }
+  details.gr[open] { padding-bottom: 8px; }
+  summary .ries { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58%; }
+  details.sub2 { margin-top: 10px; } details.sub2 > summary { font-size: 12px; color: var(--muted); padding: 6px 0; }
+  /* copione a tabella */
+  #copTab { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+  .cr { display: grid; grid-template-columns: 1.15fr repeat(4, 1fr) 30px; gap: 4px; align-items: center; border-radius: 6px; padding: 2px; }
+  .cr.int { font-size: 11px; color: var(--muted); text-align: center; padding-bottom: 0; }
+  .cr.sel { background: rgba(61,124,245,.22); outline: 1px solid var(--accent); }
+  .cr input { width: 100%; min-width: 0; background: #262b33; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 4px;
+    font: 13px/1.2 inherit; font-family: inherit; font-variant-numeric: tabular-nums; text-align: center; }
+  .cr.ora .tt { box-shadow: inset 4px 0 0 #f2c814; }
+  .cr.muto, .cursore.muto { opacity: .45; }
+  #cursori.dentro { grid-column: 1 / -1; background: rgba(61,124,245,.10); border: 1px solid var(--accent); border-top: 0; border-radius: 0 0 6px 6px; margin: -3px 0 4px; padding: 2px 10px 4px; }
+  .sw:hover { border-color: var(--line); } button:focus:not(:focus-visible) { outline: none; }
+  .cr input:focus { outline: none; border-color: var(--accent); }
+  .cr input.err { border-color: #e0614f; color: #ff9b8c; }
+  .cr input::placeholder { color: #6f7884; }
+  .cr button { padding: 0; height: 28px; min-height: 0 !important; font-size: 13px; color: var(--muted); }
+  .cr .tt { font-weight: 600; }
+  /* interruttore degli avvisi */
+  .sw { position: absolute; right: 12px; top: 10px; display: flex; align-items: center; gap: 7px; background: rgba(20,23,28,.85); font-size: 12px; padding: 5px 10px 5px 6px; z-index: 2; }
+  .sw i { width: 26px; height: 15px; border-radius: 8px; background: #3a414c; position: relative; transition: background .15s; }
+  .sw i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: #cfd5dc; transition: left .15s; }
+  .sw.on, .sw.on:hover { background: rgba(20,23,28,.85); color: var(--text); border-color: var(--line); }
+  .sw.on i { background: #b4483f; } .sw.on i::after { left: 13px; background: #fff; }
+  .sw b { font-weight: 400; color: #ffb3a8; }
+  @media (max-width: 760px) {
+    details.fam { margin-top: 10px; }
+    details.fam > summary { padding: 14px 0 10px; font-size: 13px; }
+    details.gr > summary { min-height: 44px; font-size: 14px; }
+    .cr { grid-template-columns: 1.15fr repeat(4, 1fr) 42px; }
+    .cr input { font-size: 16px; padding: 4px 2px; min-height: 44px; }
+    .cr button { height: 44px; margin-left: 6px; }
+    .sw { right: 8px; top: auto; bottom: 66px; min-height: 40px !important; padding: 4px 10px 4px 6px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
@@ -89,6 +134,7 @@
     <div id="divisore" style="display:none;position:absolute;left:50%;top:0;bottom:0;border-left:1px solid #3a424d;pointer-events:none"></div>
     <div id="etichette"></div>
     <div id="hud"></div>
+    <button id="avvisiSw" class="sw on" title="Mostra o nascondi gli avvisi"><i></i>Avvisi<b></b></button>
     <div id="avvisi" style="display:none"></div>
     <div id="tempo"><button id="play">Pausa</button><input id="scrub" type="range" min="0" max="5.5" step="0.01" value="0"><b id="t">0.00 s</b></div>
   </div>
@@ -97,30 +143,41 @@
     <div class="sub">Due modelli dello stesso scheletro (BodyParts3D 4.0) con regole diverse per le articolazioni. Stessi comandi, differenze visibili sovrapposte o affiancate.</div>
     <div class="sub firma">Versione 0, in sviluppo · di Lorenzo Di Maio (<a href="https://www.instagram.com/dmax23/" target="_blank" rel="noopener">@dmax23</a>) · <a href="https://github.com/dmax23-it/laboratorio-squat" target="_blank" rel="noopener">codice su GitHub</a>, consigli e aiuti benvenuti.<br>Modello didattico: diversi valori sono stime (vedi note in fondo). Non sostituisce una valutazione.</div>
 
-    <h2>Confronto</h2>
-    <div class="bottoni" id="modi"></div>
+    <details class="fam" data-k="vista"><summary>Confronto e viste</summary>
+      <div class="bottoni" id="modi"></div>
+      <div class="sez">Vista</div>
+      <div class="bottoni" id="viste"></div>
+    </details>
 
-    <h2>Viste</h2>
-    <div class="bottoni" id="viste"></div>
+    <details class="fam" data-k="movimento"><summary>Movimento: copione e cursori</summary>
+      <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quegli angoli, in mezzo passa in modo graduale. Gradi; campo vuoto = stazione eretta. Tocca una riga per selezionarla: lo scheletro va a quel tempo e i cursori compaiono sotto la riga; tocca di nuovo un numero per scriverlo. La barretta gialla segna la divisione in cui si trova l'animazione.</div>
+      <div id="copTab"></div>
+      <div class="bottoni" style="margin-top:8px">
+        <button id="copQui">＋ Divisione al tempo attuale</button><button id="copFondo">＋ Divisione in fondo</button><button id="copReset">Ripristina il copione predefinito</button>
+      </div>
+      <div id="errore"></div>
+      <div class="sez" id="curTitolo">Cursori (uguali per A e B)</div>
+      <div class="sub" id="curNota"></div>
+      <div id="cursori"></div>
+      <details class="sub2"><summary>Copione come testo (copia e incolla)</summary>
+        <div class="sub" style="margin:4px 0 6px">tempo | caviglia | ginocchio | tronco | braccia &nbsp;(<b>=</b> stazione eretta)</div>
+        <textarea id="copione" spellcheck="false"></textarea>
+      </details>
+    </details>
 
-    <h2>Regole del modello</h2>
-    <div class="schede" id="schede"></div>
-    <div class="bottoni" id="preset" style="margin-top:8px"></div>
-    <div id="regole"></div>
+    <details class="fam" data-k="regole"><summary>Regole del modello</summary>
+      <div class="schede" id="schede"></div>
+      <div class="bottoni" id="preset" style="margin-top:8px"></div>
+      <div id="regole"></div>
+    </details>
 
-    <h2>Comandi (uguali per A e B)</h2>
-    <div class="sub">Muovi un cursore: l'animazione si ferma.</div>
-    <div id="cursori"></div>
+    <details class="fam" data-k="misure"><summary>Misure (gamba destra)</summary>
+      <table id="misure"></table>
+    </details>
 
-    <h2>Copione</h2>
-    <div class="sub" style="margin-bottom:6px">tempo | caviglia | ginocchio | tronco | braccia &nbsp;(gradi; <b>=</b> stazione eretta)</div>
-    <textarea id="copione" spellcheck="false"></textarea>
-    <div id="errore"></div>
-
-    <h2>Misure (gamba destra)</h2>
-    <table id="misure"></table>
-
-    <div class="nota" id="note"></div>
+    <details class="fam" data-k="note"><summary>Note, fonti e licenze</summary>
+      <div class="nota" id="note"></div>
+    </details>
   </div>
 </div>
 

@@ -1055,31 +1055,108 @@
     misure.anche_indietro = -indietro;
   }
 
-  // ----- copione -----
-  const DEF = `0.0 | = | = | = | =
-0.5 | = | = | = | =
-2.5 | 36 | 125 | 45 | 85
-3.2 | 36 | 125 | 45 | 85
-5.0 | = | = | = | =
-5.5 | = | = | = | =`;
+  // ----- stato dell'interfaccia (famiglie aperte, avvisi): ricordato nel browser se si può -----
+  const UI = (() => { try { return JSON.parse(localStorage.getItem('labSquatUI')) || {}; } catch (e) { return {}; } })();
+  let uiPronta = false;
+  const salvaUI = () => { try { localStorage.setItem('labSquatUI', JSON.stringify(UI)); } catch (e) { } };
+  UI.aperte = UI.aperte || { vista: true, movimento: true, regole: true };
+  function apribile(el, k) {      // <details> che ricorda se è aperto
+    el.open = !!UI.aperte[k];
+    el.addEventListener('toggle', () => { UI.aperte[k] = el.open; salvaUI(); });
+  }
+  document.querySelectorAll('details.fam').forEach(d => apribile(d, d.dataset.k));
+
+  // ----- copione: divisioni (tempo + 4 angoli; null = stazione eretta) -----
   const CH = ['caviglia', 'ginocchio', 'tronco', 'braccia'];
-  let chiavi = [];
-  const elCop = document.getElementById('copione'), elErr = document.getElementById('errore');
-  function leggiCopione() {
+  const DEF = [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]];
+  const daArray = a => a.map(r => ({ t: r[0], v: Object.fromEntries(CH.map((n, j) => [n, r[j + 1]])) }));
+  let righe = daArray(DEF), chiavi = [], sel = -1;
+  const elTab = document.getElementById('copTab'), elCop = document.getElementById('copione'), elErr = document.getElementById('errore');
+  const num = x => x === null ? '' : String(+x.toFixed(2));
+  const leggiCampo = x => { x = x.trim(); return x === '' || x === '=' ? null : (/^-?\d*([.,]\d*)?$/.test(x) ? parseFloat(x.replace(',', '.')) : NaN); };
+  const testo = () => righe.map(r => [num(r.t), ...CH.map(n => r.v[n] === null ? '=' : num(r.v[n]))].join(' | ')).join('\n');
+  function aggiornaChiavi() {
+    const errori = [];
+    righe.forEach((r, i) => { if (!Number.isFinite(r.t) || r.t < 0) errori.push(`divisione ${i + 1}: tempo non valido`); CH.forEach(n => { if (Number.isNaN(r.v[n])) errori.push(`divisione ${i + 1}: ${n} non è un numero`); }); });
+    if (righe.length < 2) errori.push('servono almeno 2 divisioni');
+    elErr.textContent = errori.join(' · ');
+    if (errori.length) return false;
+    chiavi = righe.map(r => ({ t: r.t, ...Object.fromEntries(CH.map(n => [n, r.v[n] === null ? R0[n] : r.v[n]])) })).sort((a, b) => a.t - b.t);
+    document.getElementById('scrub').max = chiavi[chiavi.length - 1].t;
+    if (document.activeElement !== elCop) elCop.value = testo();
+    return true;
+  }
+  function ordina() { const r = righe[sel]; righe.sort((a, b) => a.t - b.t); sel = r ? righe.indexOf(r) : -1; }
+  function evidenzia() {      // riga selezionata e divisione in cui si trova il tempo attuale
+    const rr = elTab.querySelectorAll('.cr:not(.int)');
+    let ora = -1; for (let i = 0; i < righe.length; i++) if (tCorr >= righe[i].t - 1e-6) ora = i;
+    rr.forEach((d, i) => { d.classList.toggle('sel', i === sel); d.classList.toggle('ora', i === ora); });
+    // i cursori stanno sotto la riga selezionata; senza selezione tornano al loro posto
+    if (sel >= 0 && rr[sel]) { if (elCur.previousElementSibling !== rr[sel]) { rr[sel].after(elCur); elCur.classList.add('dentro'); } }
+    else if (elCur.parentElement === elTab) { document.getElementById('curNota').after(elCur); elCur.classList.remove('dentro'); }
+    document.getElementById('curTitolo').textContent = sel >= 0 ? `Cursori: modificano la divisione ${sel + 1} (${num(righe[sel].t)} s)` : 'Cursori (uguali per A e B)';
+    document.getElementById('curNota').textContent = sel >= 0 ? 'Premi Play o muovi la barra del tempo per uscire dalla modifica.' : 'Senza una divisione selezionata i cursori provano una posa libera; l\'animazione si ferma.';
+  }
+  function seleziona(i) {
+    sel = i; inPlay(false);
+    if (i >= 0) vaiA(righe[i].t); else evidenzia();
+  }
+  const UNITA = { caviglia: '°', ginocchio: '°', tronco: '°', braccia: '°' };
+  function disegnaCopione() {
+    if (elCur.parentElement === elTab) { document.getElementById('curNota').after(elCur); elCur.classList.remove('dentro'); }
+    elTab.innerHTML = `<div class="cr int"><span>tempo s</span><span>caviglia</span><span>ginocchio</span><span>tronco</span><span>braccia</span><span></span></div>`;
+    righe.forEach((r, i) => {
+      const d = document.createElement('div'); d.className = 'cr';
+      const campi = [['t', r.t], ...CH.map(n => [n, r.v[n]])];
+      for (const [k, v] of campi) {
+        const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.value = num(v); inp.dataset.k = k;
+        inp.placeholder = k === 't' ? 's' : '='; inp.title = k === 't' ? 'Tempo (secondi)' : `${NOMI[k]} (gradi; vuoto = stazione eretta)`;
+        if (k === 't') inp.className = 'tt';
+        inp.addEventListener('pointerdown', e => { if (sel !== i) { e.preventDefault(); seleziona(i); } });     // primo tocco: seleziona (niente tastiera)
+        inp.onfocus = () => { if (sel !== i) seleziona(i); };
+        inp.oninput = () => {
+          const x = leggiCampo(inp.value); inp.classList.toggle('err', Number.isNaN(x) || (k === 't' && x === null));
+          if (k === 't') r.t = x === null ? NaN : x; else r.v[k] = x;
+          if (aggiornaChiavi() && !play) vaiA(sel >= 0 ? righe[sel].t : tCorr);
+        };
+        inp.onchange = () => { if (k === 't' && Number.isFinite(r.t)) { ordina(); disegnaCopione(); evidenzia(); } };
+        d.appendChild(inp);
+      }
+      const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Elimina questa divisione';
+      x.onclick = () => {
+        if (righe.length <= 2) { elErr.textContent = 'servono almeno 2 divisioni'; return; }
+        righe.splice(i, 1); sel = -1; disegnaCopione(); aggiornaChiavi(); evidenzia(); if (!play) vaiA(Math.min(tCorr, chiavi[chiavi.length - 1].t));
+      };
+      d.appendChild(x); elTab.appendChild(d);
+    });
+    if (uiPronta) aggiornaBraccia();
+  }
+  function valoreRiga(n, x) { return Math.abs(x - R0[n]) < 0.05 ? null : Math.round(x * 2) / 2; }
+  document.getElementById('copQui').onclick = () => {
+    const t = Math.round(tCorr * 100) / 100, gia = righe.findIndex(r => Math.abs(r.t - t) < 0.005);
+    if (gia >= 0) { seleziona(gia); return; }
+    const p = pCorr || aTempo(t);
+    righe.push({ t, v: Object.fromEntries(CH.map(n => [n, valoreRiga(n, p[n])])) });
+    sel = righe.length - 1; ordina(); disegnaCopione(); aggiornaChiavi(); seleziona(sel);
+  };
+  document.getElementById('copFondo').onclick = () => {
+    const u = righe.reduce((a, b) => (b.t > a.t ? b : a));
+    righe.push({ t: Math.round((u.t + 1) * 100) / 100, v: { ...u.v } });
+    sel = righe.length - 1; ordina(); disegnaCopione(); aggiornaChiavi(); seleziona(sel);
+  };
+  document.getElementById('copReset').onclick = () => {
+    if (!confirm('Tornare al copione predefinito? Le divisioni che hai modificato si perdono.')) return; righe = daArray(DEF); sel = -1; disegnaCopione(); aggiornaChiavi(); inPlay(false); vaiA(0); };
+  elCop.oninput = () => {      // testo → divisioni
     try {
-      const k = elCop.value.trim().split('\n').filter(r => r.trim()).map((r, i) => {
+      const nuove = elCop.value.trim().split('\n').filter(r => r.trim()).map((r, i) => {
         const c = r.split('|').map(x => x.trim());
         if (c.length !== 5) throw `riga ${i + 1}: servono 5 colonne`;
-        const o = { t: parseFloat(c[0]) };
-        CH.forEach((n, j) => { o[n] = c[j + 1] === '=' ? R0[n] : parseFloat(c[j + 1]); if (isNaN(o[n])) throw `riga ${i + 1}: ${n} non è un numero`; });
-        if (isNaN(o.t)) throw `riga ${i + 1}: tempo non valido`;
-        return o;
-      }).sort((a, b) => a.t - b.t);
-      if (k.length < 2) throw 'servono almeno 2 righe';
-      chiavi = k; elErr.textContent = '';
-      document.getElementById('scrub').max = k[k.length - 1].t;
+        return [leggiCampo(c[0]), ...c.slice(1).map(leggiCampo)];
+      });
+      righe = daArray(nuove); sel = -1; disegnaCopione();
+      if (aggiornaChiavi() && !play) vaiA(Math.min(tCorr, chiavi[chiavi.length - 1].t));
     } catch (e) { elErr.textContent = e; }
-  }
+  };
   const liscio = x => x * x * (3 - 2 * x);
   function aTempo(t) {
     let i = 0; while (i < chiavi.length - 2 && t > chiavi[i + 1].t) i++;
@@ -1088,9 +1165,8 @@
     const p = {}; CH.forEach(n => p[n] = a[n] + (b[n] - a[n]) * x);
     return p;
   }
-  elCop.value = DEF; elCop.oninput = leggiCopione; leggiCopione();
 
-  // ----- comandi -----
+  // ----- cursori -----
   const RANGE = { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] };
   const NOMI = { caviglia: 'Caviglia (tibia in avanti)', ginocchio: 'Ginocchio (flessione)', tronco: 'Tronco (inclinazione)', braccia: 'Braccia (in avanti)' };
   const elCur = document.getElementById('cursori'), cur = {};
@@ -1098,8 +1174,25 @@
     const d = document.createElement('div'); d.className = 'cursore';
     d.innerHTML = `<label>${NOMI[n]}<b></b></label><input type="range" min="${RANGE[n][0]}" max="${RANGE[n][1]}" step="0.5">`;
     cur[n] = d; elCur.appendChild(d);
-    d.querySelector('input').oninput = () => { inPlay(false); posaDaCursori(); };
+    d.querySelector('input').oninput = () => {
+      inPlay(false);
+      if (sel >= 0) {      // modifica la divisione selezionata
+        const v = parseFloat(d.querySelector('input').value); righe[sel].v[n] = valoreRiga(n, v);
+        const f = elTab.querySelectorAll('.cr:not(.int)')[sel].querySelector(`input[data-k="${n}"]`); if (f) { f.value = num(righe[sel].v[n]); f.classList.remove('err'); }
+        aggiornaChiavi();
+      }
+      posaDaCursori();
+    };
   }
+  function aggiornaBraccia() {      // con il bilanciere le braccia seguono la sbarra: colonna e cursore non contano
+    const vis = modo === 'A' ? ['A'] : modo === 'B' ? ['B'] : ['A', 'B'];
+    const ign = vis.every(k => cfg[k].bilanciere !== 'nessuno');
+    cur.braccia.classList.toggle('muto', ign);
+    cur.braccia.querySelector('label').firstChild.textContent = NOMI.braccia + (ign ? ' · ignorato con il bilanciere' : '');
+    elTab.querySelectorAll('.cr').forEach(r => { const c = r.children[4]; if (c) c.style.opacity = ign ? .4 : ''; });
+  }
+  disegnaCopione(); aggiornaChiavi();
+  document.getElementById('avvisiSw').onclick = () => { UI.avvisi = UI.avvisi === false; salvaUI(); aggiornaMisure(); };
   let pCorr = null;
   function scriviCursori(p) { for (const n of CH) { cur[n].querySelector('input').value = p[n]; cur[n].querySelector('b').textContent = p[n].toFixed(1) + '°'; } }
   function posaDaCursori() { const p = {}; for (const n of CH) p[n] = parseFloat(cur[n].querySelector('input').value); scriviCursori(p); posaTutto(p); }
@@ -1168,42 +1261,44 @@
   // ----- regole: pannello -----
   const gradi = v => v.toFixed(0) + '°';
   const REGOLE = [
-    { sez: 'Ginocchio' },
-    { k: 'rollback', min: 0, max: 1, step: 0.05, nome: 'Rollback dei condili (a 120°)', fmt: v => `${Math.round(v * 100)}% (${(v * 12).toFixed(0)} mm)` },
-    { k: 'rotazione', min: 0, max: 1.5, step: 0.05, nome: 'Rotazione tibia (a 120°)', fmt: v => `${Math.round(v * 100)}% (${(v * 20).toFixed(0)}°)` },
-    { k: 'varoValgo', scelte: [['libero', 'Varo-valgo libero: entrambi i condili appoggiati'], ['bloccato', 'Varo-valgo bloccato: appoggio solo dove è più vicino (v4)']] },
-    { k: 'guida', scelte: [['punta', 'Ginocchio guidato sulla punta (controllo attivo dei rotatori d’anca)'], ['catena', 'Passivo: il ginocchio va dove lo portano piede e ginocchio']], se: c => c.astragalo === 'inman' },
-    { k: 'ginPunta', min: -20, max: 15, step: 1, nome: 'Ginocchio rispetto alla punta (+ fuori, − valgo)', fmt: gradi, se: c => !(c.astragalo === 'inman' && c.guida === 'catena') },
-    { sez: 'Piede e caviglia' },
-    { k: 'astragalo', scelte: [['piede', 'Astragalo fermo col piede (rigido)'], ['cupola', 'Astragalo segue la tibia (v4)'], ['inman', 'Sottoastragalica sull\'asse di Inman']] },
-    { k: 'stIncl', min: 20, max: 65, step: 1, nome: 'Asse sottoastragalica: inclinazione', fmt: gradi, se: c => c.astragalo === 'inman' },
-    { k: 'stDev', min: 0, max: 45, step: 1, nome: 'Asse sottoastragalica: deviazione mediale', fmt: gradi, se: c => c.astragalo === 'inman' },
-    { k: 'tallone', min: 0, max: 40, step: 1, nome: 'Tallone rialzato (scarpa)', fmt: v => v.toFixed(0) + ' mm' },
-    { k: 'larghezza', min: 150, max: 600, step: 5, nome: 'Larghezza talloni (centro–centro)', fmt: v => v.toFixed(0) + ' mm' },
-    { k: 'extrarot', min: 0, max: 45, step: 1, nome: 'Extrarotazione delle punte', fmt: gradi },
-    { sez: 'Limiti articolari' },
-    { k: 'limiti', scelte: [['nessuno', 'Nessun limite'], ['attivi', 'Limiti attivi (solo muscoli)'], ['passivi', 'Limiti passivi / sotto carico'], ['personalizzati', 'Personalizzati (cursori)']] },
-    { k: 'adatta', scelte: [['anche', 'Caviglia al limite: le anche arretrano (talloni a terra)'], ['segnala', 'Solo segnalare (la posa del copione resta)']], se: c => c.limiti !== 'nessuno' && c.astragalo === 'inman' },
-    ...LIMITI.map(l => ({ k: 'lim_' + l.k, min: 0, max: l.max, step: 1, nome: l.nome + (l.risolve ? '' : ' (solo segnalato)'), fmt: gradi, se: c => c.limiti === 'personalizzati' })),
-    { sez: 'Peso e bilanciere' },
+    { sez: 'Corpo', id: 'corpo', ries: c => `${c.sesso === 'm' ? 'uomo' : 'donna'} · ${c.pesoKg} kg` },
     { k: 'sesso', scelte: [['m', 'Uomo (masse di de Leva 1996)'], ['f', 'Donna (masse di de Leva 1996)']] },
     { k: 'pesoKg', min: 40, max: 160, step: 1, nome: 'Peso corporeo', fmt: v => v.toFixed(0) + ' kg' },
+    { sez: 'Bilanciere e presa', id: 'bil', ries: c => c.bilanciere === 'nessuno' ? 'senza' : `${{ front: 'front', high: 'high bar', low: 'low bar' }[c.bilanciere]} · ${String(c.caricoKg).replace('.', ',')} kg` },
     { k: 'bilanciere', scelte: [['nessuno', 'Senza bilanciere'], ['front', 'Front squat (sui deltoidi anteriori)'], ['high', 'High bar (trapezio, sotto C7)'], ['low', 'Low bar (sotto la spina della scapola)']] },
     { k: 'caricoKg', min: 25, max: 400, step: 2.5, nome: 'Carico totale (bilanciere compreso)', fmt: v => v.toFixed(1).replace('.0', '') + ' kg', se: c => c.bilanciere !== 'nessuno' },
     { k: 'presa', min: 0, max: 900, step: 10, nome: 'Larghezza presa (centro mani; 0 = tipica dello stile)', fmt: v => v > 0 ? v.toFixed(0) + ' mm' : 'tipica', se: c => c.bilanciere !== 'nessuno' },
     { k: 'sbarraMm', min: 25, max: 35, step: 0.5, nome: 'Diametro sbarra (IPF 28–29, squat bar 32)', fmt: v => v.toFixed(1) + ' mm', se: c => c.bilanciere !== 'nessuno' },
     { k: 'compTess', min: 0, max: 60, step: 5, nome: 'Compressione dei tessuti sotto la sbarra (mani e spalle, stima)', fmt: v => v.toFixed(0) + '%', se: c => c.bilanciere !== 'nessuno' },
-    { sez: 'Equilibrio sul piede' },
+    { sez: 'Posizione dei piedi', id: 'piedi', ries: c => `${c.larghezza} mm · punte ${c.extrarot}°${c.tallone ? ' · tallone ' + c.tallone + ' mm' : ''}` },
+    { k: 'larghezza', min: 150, max: 600, step: 5, nome: 'Larghezza talloni (centro–centro)', fmt: v => v.toFixed(0) + ' mm' },
+    { k: 'extrarot', min: 0, max: 45, step: 1, nome: 'Extrarotazione delle punte', fmt: gradi },
+    { k: 'tallone', min: 0, max: 40, step: 1, nome: 'Tallone rialzato (scarpa)', fmt: v => v.toFixed(0) + ' mm' },
+    { sez: 'Equilibrio sul piede', id: 'equi', ries: c => c.equilibrio === 'libero' ? 'libero' : `vincolato al ${c.puntoPiede}%` },
     { k: 'equilibrio', scelte: [['libero', 'Libero: il baricentro va dove lo porta il copione'], ['vincolato', 'Vincolato: il peso resta su un punto del piede']] },
     { k: 'puntoPiede', min: 0, max: 100, step: 1, nome: 'Punto del piede (% dal tallone alla punta)', fmt: v => v.toFixed(0) + '%', se: c => c.equilibrio === 'vincolato' },
     { k: 'wBacino', min: 0, max: 100, step: 5, nome: 'Compenso: bacino avanti / indietro', fmt: v => v.toFixed(0), se: c => c.equilibrio === 'vincolato' },
     { k: 'wTronco', min: 0, max: 100, step: 5, nome: 'Compenso: inclinazione del tronco', fmt: v => v.toFixed(0), se: c => c.equilibrio === 'vincolato' },
     { k: 'wCaviglia', min: 0, max: 100, step: 5, nome: 'Compenso: ginocchia avanti (caviglia)', fmt: v => v.toFixed(0), se: c => c.equilibrio === 'vincolato' },
     { k: 'wBraccia', min: 0, max: 100, step: 5, nome: 'Compenso: braccia (senza bilanciere)', fmt: v => v.toFixed(0), se: c => c.equilibrio === 'vincolato' },
-    { sez: 'Bacino e colonna lombare' },
+    { sez: 'Ginocchio', id: 'gin', ries: c => `rollback ${Math.round(c.rollback * 100)}% · rotazione ${Math.round(c.rotazione * 100)}%` },
+    { k: 'rollback', min: 0, max: 1, step: 0.05, nome: 'Rollback dei condili (a 120°)', fmt: v => `${Math.round(v * 100)}% (${(v * 12).toFixed(0)} mm)` },
+    { k: 'rotazione', min: 0, max: 1.5, step: 0.05, nome: 'Rotazione tibia (a 120°)', fmt: v => `${Math.round(v * 100)}% (${(v * 20).toFixed(0)}°)` },
+    { k: 'varoValgo', scelte: [['libero', 'Varo-valgo libero: entrambi i condili appoggiati'], ['bloccato', 'Varo-valgo bloccato: appoggio solo dove è più vicino (v4)']] },
+    { k: 'guida', scelte: [['punta', 'Ginocchio guidato sulla punta (controllo attivo dei rotatori d’anca)'], ['catena', 'Passivo: il ginocchio va dove lo portano piede e ginocchio']], se: c => c.astragalo === 'inman' },
+    { k: 'ginPunta', min: -20, max: 15, step: 1, nome: 'Ginocchio rispetto alla punta (+ fuori, − valgo)', fmt: gradi, se: c => !(c.astragalo === 'inman' && c.guida === 'catena') },
+    { sez: 'Caviglia e piede', id: 'cav', ries: c => ({ piede: 'astragalo rigido', cupola: 'astragalo segue la tibia', inman: 'sottoastragalica di Inman' })[c.astragalo] },
+    { k: 'astragalo', scelte: [['piede', 'Astragalo fermo col piede (rigido)'], ['cupola', 'Astragalo segue la tibia (v4)'], ['inman', 'Sottoastragalica sull\'asse di Inman']] },
+    { k: 'stIncl', min: 20, max: 65, step: 1, nome: 'Asse sottoastragalica: inclinazione', fmt: gradi, se: c => c.astragalo === 'inman' },
+    { k: 'stDev', min: 0, max: 45, step: 1, nome: 'Asse sottoastragalica: deviazione mediale', fmt: gradi, se: c => c.astragalo === 'inman' },
+    { sez: 'Bacino e colonna lombare', id: 'bacino', ries: c => c.retro ? `retroversione ${c.retro}°` : 'bacino fermo' },
     { k: 'retro', min: 0, max: 30, step: 1, nome: 'Retroversione massima del bacino', fmt: gradi },
     { k: 'retroInizio', min: 60, max: 140, step: 1, nome: 'Inizia a (flessione tronco–coscia)', fmt: gradi, se: c => c.retro > 0 },
     { k: 'retroPiena', min: 80, max: 160, step: 1, nome: 'Piena a', fmt: gradi, se: c => c.retro > 0 },
+    { sez: 'Limiti articolari', id: 'limiti', ries: c => c.limiti },
+    { k: 'limiti', scelte: [['nessuno', 'Nessun limite'], ['attivi', 'Limiti attivi (solo muscoli)'], ['passivi', 'Limiti passivi / sotto carico'], ['personalizzati', 'Personalizzati (cursori)']] },
+    { k: 'adatta', scelte: [['anche', 'Caviglia al limite: le anche arretrano (talloni a terra)'], ['segnala', 'Solo segnalare (la posa del copione resta)']], se: c => c.limiti !== 'nessuno' && c.astragalo === 'inman' },
+    ...LIMITI.map(l => ({ k: 'lim_' + l.k, min: 0, max: l.max, step: 1, nome: l.nome + (l.risolve ? '' : ' (solo segnalato)'), fmt: gradi, se: c => c.limiti === 'personalizzati' })),
   ];
   let scheda = 'A';
   function disegnaRegole() {
@@ -1211,8 +1306,14 @@
     const c = cfg[scheda];
     document.querySelectorAll('#preset button').forEach(b => b.classList.toggle('on', b.dataset.p === c.preset));
     const el = document.getElementById('regole'); el.innerHTML = '';
+    let box = el;
+    const riassunti = [], aggiornaRies = () => { for (const [sp, r] of riassunti) sp.textContent = r.ries(c); };
     for (const r of REGOLE) {
-      if (r.sez) { const d = document.createElement('div'); d.className = 'sez'; d.textContent = r.sez; el.appendChild(d); continue; }
+      if (r.sez) {
+        const grp = document.createElement('details'); grp.className = 'gr'; apribile(grp, 'r_' + r.id);
+        grp.innerHTML = `<summary>${r.sez}<span class="ries"></span></summary>`;
+        riassunti.push([grp.querySelector('.ries'), r]); el.appendChild(grp); box = grp; continue;
+      }
       if (r.se && !r.se(c)) continue;
       if (r.scelte) {
         const d = document.createElement('div'); d.className = 'scelte';
@@ -1221,16 +1322,17 @@
           b.onclick = () => { c[r.k] = v; c.preset = null; disegnaRegole(); rifai(); };
           d.appendChild(b);
         }
-        el.appendChild(d); continue;
+        box.appendChild(d); continue;
       }
       const d = document.createElement('div'); d.className = 'cursore';
       d.innerHTML = `<label>${r.nome}<b>${r.fmt(c[r.k])}</b></label><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${c[r.k]}">`;
       const inp = d.querySelector('input');
-      inp.oninput = () => { c[r.k] = parseFloat(inp.value); c.preset = null; d.querySelector('b').textContent = r.fmt(c[r.k]);
+      inp.oninput = () => { c[r.k] = parseFloat(inp.value); c.preset = null; d.querySelector('b').textContent = r.fmt(c[r.k]); aggiornaRies();
         document.querySelectorAll('#preset button').forEach(b => b.classList.remove('on')); rifai(); };
-      el.appendChild(d);
+      box.appendChild(d);
     }
-    etichette();
+    aggiornaRies();
+    etichette(); if (uiPronta) aggiornaBraccia();
   }
   for (const k of ['A', 'B']) {
     const b = document.createElement('button'); b.dataset.k = k; b.textContent = 'Modello ' + k;
@@ -1252,7 +1354,7 @@
   function scegliModo(m) {
     modo = m; materialeB(m === 'fantasma');
     document.querySelectorAll('#modi button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-    etichette(); adatta(); if (camera.position.lengthSq() > 0) vista(vistaCorr); rifai();
+    etichette(); aggiornaBraccia(); adatta(); if (camera.position.lengthSq() > 0) vista(vistaCorr); rifai();
   }
   for (const [m, t] of Object.entries(MODI)) {
     const b = document.createElement('button'); b.dataset.m = m; b.textContent = t; b.onclick = () => scegliModo(m);
@@ -1274,6 +1376,7 @@
     const riga = (nome, f, u) => `<tr><td>${nome}</td><td class="A">${r(f(a), u)}</td><td class="B">${conB ? r(f(b), u) : ''}</td></tr>`;
     document.getElementById('misure').innerHTML =
       `<tr><td></td><td class="A">A</td><td class="B">${conB ? 'B' : ''}</td></tr>` +
+      `<tr><td colspan="3" class="sez">Gamba</td></tr>` +
       riga('Caviglia (tibia dalla verticale)', m => m.dx.caviglia) +
       riga('Ginocchio (flessione)', m => m.dx.ginocchio) +
       riga('Rotazione interna tibia/femore', m => m.dx.rot_tibia) +
@@ -1283,6 +1386,7 @@
       riga('Tendine rotuleo: allungamento richiesto', m => m.dx.tendine, ' mm') +
       riga('Ginocchio rispetto alla punta (+ fuori)', m => m.dx.ginocchio_vs_punta) +
       riga('Ginocchio oltre testa 2º metatarso', m => m.dx.ginocchio_oltre_punta, ' mm') +
+      `<tr><td colspan="3" class="sez">Anca, bacino e piede</td></tr>` +
       riga('Flessione tronco–coscia', m => m.dx.anca) +
       riga('Flessione femore–bacino', m => m.dx.anca_bacino) +
       riga('Retroversione bacino (= flessione lombare)', m => m.retroversione) +
@@ -1291,6 +1395,7 @@
       riga('Catena chiusa: dorsiflessione tibio-tarsica', m => m.dx.dorsi) +
       riga('Mesopiede: dorsiflessione', m => m.dx.meso) +
       riga('Catena chiusa: anca non raggiunta', m => m.dx.chiusura, ' mm') +
+      `<tr><td colspan="3" class="sez">Braccio e mano</td></tr>` +
       riga('Spalla: elevazione sul tronco', m => m.dx.spalla_rel) +
       riga('Gomito: flessione', m => m.dx.gomito) +
       riga('Scapola: protrazione (+) / retrazione (−)', m => m.dx.prot) +
@@ -1328,7 +1433,12 @@
     const el = document.getElementById('avvisi');
     // prima frase sempre visibile, spiegazione completa al tocco (sul telefono) o sempre (su schermo grande)
     el.innerHTML = lista.map(t => { const i = t.indexOf('. '); return i < 0 ? `<div>⚠ ${t}</div>` : `<div onclick="this.classList.toggle('aperto')">⚠ ${t.slice(0, i + 1)}<span class="dett"> ${t.slice(i + 2)}</span></div>`; }).join('');
-    el.style.display = lista.length ? '' : 'none';
+    const avvOn = UI.avvisi !== false;
+    el.style.display = lista.length && avvOn ? '' : 'none';
+    const sw = document.getElementById('avvisiSw');
+    sw.classList.toggle('on', avvOn); sw.querySelector('b').textContent = lista.length ? (avvOn ? ` ${lista.length}` : ` ${lista.length} ${lista.length === 1 ? 'nascosto' : 'nascosti'}`) : '';
+    const hud = document.getElementById('hud');
+    el.style.top = innerWidth <= 760 ? (hud.offsetTop + hud.offsetHeight + 6) + 'px' : '';
   }
   // messaggi che spiegano perché le impostazioni scelte non sono realizzabili dal modello (o da una persona)
   function avvisi(m, c) {
@@ -1432,10 +1542,11 @@
   let play = true, t0 = performance.now(), tCorr = 0;
   const scrub = document.getElementById('scrub'), elT = document.getElementById('t'), bPlay = document.getElementById('play');
   function inPlay(v) { play = v; bPlay.textContent = v ? 'Pausa' : 'Play'; if (v) t0 = performance.now() - tCorr * 1000; }
-  bPlay.onclick = () => inPlay(!play);
-  function vaiA(t) { tCorr = t; scrub.value = t; elT.textContent = t.toFixed(2) + ' s'; const p = aTempo(t); scriviCursori(p); posaTutto(p); }
+  bPlay.onclick = () => { if (!play) sel = -1; inPlay(!play); evidenzia(); };
+  function vaiA(t) { tCorr = t; scrub.value = t; elT.textContent = t.toFixed(2) + ' s'; const p = aTempo(t); scriviCursori(p); posaTutto(p); if (!play || ++contaEv % 6 === 0) evidenzia(); }
+  let contaEv = 0;
   function vistaDiNuovo() { vista(vistaCorr); }
-  scrub.oninput = () => { inPlay(false); vaiA(parseFloat(scrub.value)); };
+  scrub.oninput = () => { sel = -1; inPlay(false); vaiA(parseFloat(scrub.value)); };
   let W = 1, Hh = 1;
   function adatta() {
     W = stage.clientWidth; Hh = stage.clientHeight;
@@ -1467,6 +1578,7 @@
       if (modo === 'fantasma') renderer.render(IST.B.scene, camera);
     }
   }
+  uiPronta = true;
   disegnaRegole(); scegliModo('fantasma'); adatta(); vista('Lato dx'); vaiA(0);
   (function ciclo() {
     if (play) { const dur = chiavi[chiavi.length - 1].t; vaiA(((performance.now() - t0) / 1000) % dur); }

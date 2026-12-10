@@ -23,7 +23,7 @@ async def main():
         pg = await b.new_page(viewport={"width": 720, "height": 1280})
         await pg.goto(pathlib.Path(PAGE).resolve().as_uri())
         await pg.wait_for_function("window.squat !== undefined", timeout=60000)
-        await pg.add_style_tag(content="#pannello,#tempo,#hud,#etichette{display:none!important} #app{flex-direction:row!important}")
+        await pg.add_style_tag(content="#pannello,#tempo,#hud,#etichette,#avvisiSw{display:none!important} #app{flex-direction:row!important}")
         await pg.evaluate("squat.inPlay(false); " + PRIMA + "; window.dispatchEvent(new Event('resize'))")
         fine = await pg.evaluate("squat.chiavi().slice(-1)[0].t")
         n = 0
