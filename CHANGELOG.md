@@ -2,6 +2,13 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Sbarra vincolata al terreno quando la caviglia è imposta
+
+- Richiesta: cambiando il punto del piede, evitare che la sbarra dello stacco si sollevi dalla quota del pavimento o faccia crashare la pagina.
+- `pagina/laboratorio.js`: quando la caviglia viene dal copione e la soluzione iniziale porta la sbarra fuori dal pavimento, il risolutore la riporta alla quota del terreno e cerca la posizione sagittale compatibile con le braccia tese. Il controllo vale sia se la sbarra si solleva sia se entra sotto il terreno; non cambia la caviglia automatica.
+- Verifiche: copione `terra | terra`, punto del piede 80%, caviglia 10°, a 0 e 0,8 s: `barra_y` resta 225, `sottoTerra=false`, nessun errore JavaScript o crash. La posa può ancora mostrare avvisi quando la presa o il baricentro non sono compatibili.
+- Per annullare: revert del commit dedicato e ricostruzione delle pagine.
+
 ## 10 dicembre 2026 — Partenza dello stacco vincolata alla sbarra a terra
 
 - Richiesta: all'istante 0 la sbarra deve restare vincolata al pavimento e il resto della posa deve adattarsi, anche con caviglia numerica.

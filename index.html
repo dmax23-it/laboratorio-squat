@@ -1697,8 +1697,9 @@
         z = zG(y);
       }
       let barraScivola = 0;
-      if (cavigliaImpostata && y > yTerra + 1) {
-        // Se la caviglia richiesta porta la sbarra sopra terra, si cerca la presa alla quota del pavimento.
+      if (cavigliaImpostata && Math.abs(y - yTerra) > 1) {
+        // Se la caviglia richiesta porta la sbarra fuori dalla quota del pavimento,
+        // si cerca la presa alla quota del pavimento, anche quando si è sollevata.
         // L'eventuale differenza sagittale è lo scivolamento: parte dal primo contatto del profilo della gamba.
         y = yTerra; z = zTerra;
         let q = provaBraccia(y, z);
