@@ -2,6 +2,13 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Più spazio alla scena sul telefono
+
+- Richiesta: rendere più grande la scena mobile e ridurre il riquadro di riproduzione.
+- `pagina/laboratorio_modello.html`: sotto 760 px la scena passa dal 58% al 70% dell’altezza disponibile e il pannello resta al 30%. I pulsanti della riproduzione e della velocità passano a circa 30 px; slider e manopole sono ridotti proporzionalmente.
+- Verifiche: schermate Chromium a 320 e 390 px, nessun overflow orizzontale; scena e controlli restano leggibili e utilizzabili.
+- Ricostruiti `index.html` e `pagina/laboratorio.html`.
+
 ## 10 dicembre 2026 — Stabilizzato il ginocchio nello squat
 
 - Richiesta: correggere i salti del ginocchio osservati da 0,57 s e da 4,85 s.

@@ -57,7 +57,7 @@
   #stage canvas { touch-action: none; }
   @media (max-width: 760px) {      /* telefono: scena sopra, comandi sotto che scorrono */
     #app { flex-direction: column; }
-    #stage { flex: none; height: 58dvh; }
+    #stage { flex: none; height: 70dvh; }
     #pannello { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px calc(40px + env(safe-area-inset-bottom));
       -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     button { min-height: 44px; padding: 8px 12px; font-size: 14px; }
@@ -68,7 +68,13 @@
     #misure td:nth-child(2), #misure td:nth-child(3) { white-space: nowrap; width: auto; padding-left: 8px; }
     textarea, input, select { font-size: 16px; }
     #tempo { left: 8px; right: 8px; bottom: 8px; }
-    #tempo button { min-width: 44px; min-height: 44px; }
+    /* La scena deve restare protagonista: i controlli restano cliccabili ma compatti. */
+    #tempo { padding: 5px; }
+    #tempo button { min-width: 30px; min-height: 30px; padding: 3px 6px; font-size: 12px; }
+    #tempo #play { min-width: 44px; }
+    #tempo input[type=range] { height: 28px; }
+    #tempo input[type=range]::-webkit-slider-runnable-track { height: 4px; }
+    #tempo input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; border-width: 1px; }
     #hud { left: 8px; top: 40px; padding: 5px 8px; font-size: 11px; }
     #etichette { top: 6px; } #etichette div { font-size: 11px; }
     table { font-size: 12px; }
