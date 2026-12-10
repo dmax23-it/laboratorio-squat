@@ -79,7 +79,8 @@
     if (n.includes('navicular') || n.includes('cuboid') || n.includes('cuneiform')) return 'mesopiede_' + s;
     if (o.r === 'arto inferiore') return 'piede_' + s;
     if (n.includes('humerus')) return 'braccio_' + s;
-    if (n.includes('radius') || n.includes('ulna')) return 'avambraccio_' + s;
+    if (n.includes('radius')) return 'radio_' + s;
+    if (n.includes('ulna')) return 'ulna_' + s;
     const fal = n.match(/(proximal|middle|distal) phalanx of (?:right|left) (thumb|index finger|middle finger|ring finger|little finger)/);
     if (fal) { const i = DITA.indexOf(fal[2]); return `dito${i}${i === 0 ? (fal[1] === 'proximal' ? 1 : 2) : ['proximal', 'middle', 'distal'].indexOf(fal[1])}_` + s; }
     if (n.includes('first metacarpal')) return 'dito00_' + s;
@@ -249,6 +250,11 @@
     };
     const p = C['punta_' + s].clone().sub(C['tallone_' + s]); p.y = 0; g.Lpiede = p.length(); g.pole = p.normalize();
     g.wr = pianoGamba(g.H, g.A, g.pole).w;
+    {   // gomito: asse di flessione per i centri di troclea e capitello; avambraccio: il radio ruota attorno all'asse testa del radio – testa dell'ulna (script/asse_gomito.py)
+      const [m, l] = D.centri['gomito_asse_' + s].map(T), [tr, tu] = D.centri['avambraccio_asse_' + s].map(T);
+      g.asseG = m.clone().sub(l).normalize(); g.E = m.clone().addScaledVector(g.asseG, g.E.clone().sub(m).dot(g.asseG));   // centro del gomito: punto dell'asse più vicino al centro degli epicondili
+      g.testaR = tr; g.asseA = tu.clone().sub(tr).normalize();
+    }
     g.d0 = g.E.clone().sub(g.S).normalize();
     g.tallone = C['tallone_' + s]; g.punta = C['punta_' + s];
     {   // mesopiede: il retropiede (calcagno + astragalo) ruota sul punto d'appoggio del tallone, asse trasversale
@@ -367,11 +373,11 @@
   }
   // posizione delle scapole e delle braccia per tipo di bilanciere (gradi della clavicola; stime, vedi note)
   // prot: + protrazione / − retrazione; elev: + elevazione; palmo: centro del palmo rispetto all'asse della sbarra (sistema del tronco);
-  // gomito: direzione tipica del gomito (x verso l'esterno); presa: distanza tra i centri delle mani (mm); phi: elevazione dell'omero di partenza
+  // gomito: direzione tipica del gomito (x verso l'esterno); presa: distanza tra gli indici sulla sbarra (mm); phi: elevazione dell'omero di partenza
   const SCAP = {
-    high: { prot: -15, elev: -8, sPalmo: 8, polso: -35, gomito: [0.35, -1, -0.45], presa: 560, phi: 60 },
-    low: { prot: -20, elev: -8, sPalmo: 8, polso: 0, gomito: [0.45, -0.65, -0.8], presa: 600, phi: 55 },
-    front: { prot: 12, elev: 4, sPalmo: -20, polso: -60, dita: [1, 2, 3], gomito: [0.2, 0.35, 1], presa: 420, phi: 84 },     // front rack: sbarra sulle dita, polso esteso, gomiti alti
+    high: { prot: -15, elev: -8, sPalmo: 8, polso: -35, gomito: [0.35, -1, -0.45], presa: 600, phi: 60 },
+    low: { prot: -25, elev: -10, sPalmo: 30, polso: -35, gomito: [0.4, -0.75, -0.75], presa: 750, phi: 45 },     // polso piegato verso il dorso (indicazione di Lorenzo), sbarra nel palmo, gomiti dietro
+    front: { prot: 12, elev: 4, sPalmo: -20, polso: -60, dita: [1, 2, 3], gomito: [0.2, 0.35, 1], presa: 350, phi: 84 },     // front rack: sbarra sulle dita, polso esteso, gomiti alti
   };
   // sPalmo: dove appoggia la sbarra lungo la mano (vedi presaMano) (mm prossimali alle teste dei metacarpi; negativo = sulle dita)
 
@@ -443,14 +449,19 @@
     const w0 = L[s].w0, palAv = pal.clone().addScaledVector(w0, -pal.dot(w0)).normalize();   // lato palmare dell'avambraccio a riposo
     // angoli del polso già presenti a riposo nel dataset (si misurano le differenze da qui)
     const polso0 = deg(Math.atan2(-w0.dot(pal), w0.dot(u))), dev0 = deg(Math.asin(clamp(-w0.dot(e1), -1, 1)));
-    MANO[s] = { W0, Cm, e1, u, n, pal, rTesta, dita, palmoP, cache: {}, palAv, polso0, dev0 };
+    // prono-supinazione già presente a riposo, rispetto all'asse del gomito: neutra = palmo parallelo all'asse (verso il corpo)
+    const med = L[s].asseG.clone().addScaledVector(w0, -L[s].asseG.dot(w0)).normalize(), sg = s === 'dx' ? 1 : -1;
+    const pron0 = -sg * deg(Math.atan2(new V3().crossVectors(med, palAv).dot(w0), med.dot(palAv)));
+    MANO[s] = { W0, Cm, e1, u, n, pal, rTesta, dita, palmoP, cache: {}, palAv, polso0, dev0, pron0 };
   }
   // linea della sbarra nel sistema a riposo della mano e flessione delle dita fino al contatto (dipende solo da diametro,
   // compressione dei tessuti e punto d'appoggio: si calcola una volta e resta in memoria)
-  function presaMano(s, R, comp, sp, attive = [0, 1, 2, 3, 4]) {    // attive: dita che avvolgono la sbarra (le altre restano rilassate)
-    const h = MANO[s], key = R + '|' + comp + '|' + sp + '|' + attive.join('');
+  function presaMano(s, R, comp, sp, attive = [0, 1, 2, 3, 4], ob = 0) {    // attive: dita che avvolgono la sbarra; ob: sbarra in diagonale nel palmo (gradi, multipli di 5)
+    const h = MANO[s], key = R + '|' + comp + '|' + sp + '|' + attive.join('') + '|' + ob;
     if (h.cache[key]) return h.cache[key];
-    const dist = (q, L) => { const v = q.clone().sub(L); return v.addScaledVector(h.e1, -v.dot(h.e1)).length(); };
+    // asse della sbarra nel sistema della mano: trasverso (e1) ruotato attorno alla normale del palmo di −ob
+    const ax = ob ? h.e1.clone().applyAxisAngle(h.pal.clone().normalize(), -rad(ob)).normalize() : h.e1;
+    const dist = (q, L) => { const v = q.clone().sub(L); return v.addScaledVector(ax, -v.dot(ax)).length(); };
     const tP = TESS.palmo * (1 - comp) + R;
     const Lp = h.Cm.clone().addScaledVector(h.pal, h.rTesta + tP).addScaledVector(h.u, -sp);   // sp > 0: prossimale alle teste dei metacarpi (nel palmo)
     // il palmo (metacarpi) non deve entrare nella sbarra + tessuti
@@ -467,7 +478,7 @@
           let m = 1e9; const v = new V3();
           for (let jj = j; jj < 3; jj++) {
             const tt = d.tess[jj] * (1 - comp) + R;
-            for (const q of d.Pp[jj]) { v.copy(q).applyMatrix4(M).sub(Lp); m = Math.min(m, v.addScaledVector(h.e1, -v.dot(h.e1)).length() - tt); }
+            for (const q of d.Pp[jj]) { v.copy(q).applyMatrix4(M).sub(Lp); m = Math.min(m, v.addScaledVector(ax, -v.dot(ax)).length() - tt); }
           }
           return m;
         };
@@ -485,7 +496,7 @@
       let min = 1e9; const M = new M4(), v = new V3();
       for (let j = 0; j < 3; j++) {
         M.multiply(rotAttorno(d.a, a[j], d.Cp[j])); const tt = d.tess[j] * (1 - comp) + R;
-        for (const q of d.Pp[j]) { v.copy(q).applyMatrix4(M).sub(Lp); min = Math.min(min, v.addScaledVector(h.e1, -v.dot(h.e1)).length() - tt); }
+        for (const q of d.Pp[j]) { v.copy(q).applyMatrix4(M).sub(Lp); min = Math.min(min, v.addScaledVector(ax, -v.dot(ax)).length() - tt); }
       }
       return { a, contatto, min };
     });
@@ -503,6 +514,30 @@
     let w1 = f1.clone().addScaledVector(d1, -d1.dot(f1)); w1 = w1.length() > 0.05 ? w1.normalize() : n.clone().negate();
     let wfE = d1.clone().negate().addScaledVector(f1, f1.dot(d1)); wfE = wfE.length() > 0.05 ? wfE.normalize() : n.clone().negate();
     return { E, Wr, d1, f1, w1, wfE, flex: deg(d1.angleTo(f1)), manca: d0 - d };
+  }
+  // omero, ulna e radio: l'omero ruota sul suo asse finché la cerniera del gomito porta l'avambraccio sulla mano, l'ulna segue solo
+  // la flessione, il radio (con la mano) ruota attorno all'ulna di ro gradi finché il suo lato palmare è quello del palmo.
+  // Ruotando, il polso si sposta attorno alla testa dell'ulna: la distanza gomito–polso cambia e il gomito si ricalcola.
+  function braccioOssa(s, S, W, nPal, hint, psi) {
+    const g = L[s], h = MANO[s], a = g.asseG; let ro = 0, r = null;
+    for (let it = 0; it < 12; it++) {
+      const Mro = rotAttorno(g.asseA, ro, g.testaR), v0 = h.W0.clone().applyMatrix4(Mro).sub(g.E), Lw = v0.length(); v0.divideScalar(Lw);
+      const k = ik(S, W, g.Lu, Lw, hint, psi);
+      // angolo di cerniera fi: d0 · Rot(a, fi) v0 = cos(flessione)
+      const k0 = a.dot(g.d0) * a.dot(v0), A = g.d0.dot(v0) - k0, B = g.d0.dot(new V3().crossVectors(a, v0));
+      const base = Math.atan2(B, A), ar = Math.acos(clamp((Math.cos(rad(k.flex)) - k0) / Math.hypot(A, B), -1, 1));
+      const davanti = f => v0.clone().applyAxisAngle(a, f).z, fi = davanti(base + ar) > davanti(base - ar) ? base + ar : base - ar;    // la flessione porta l'avambraccio in avanti
+      const v = v0.clone().applyAxisAngle(a, fi);
+      const Mo = rigido(base3(g.d0, v), base3(k.d1, k.f1), g.E, k.E), Mu = Mo.clone().multiply(rotAttorno(a, deg(fi), g.E)), Mra = Mu.clone().multiply(Mro);
+      const perp = x => x.addScaledVector(k.f1, -x.dot(k.f1)).normalize();
+      const p = perp(h.palAv.clone().applyMatrix4(new M4().extractRotation(Mra))), b = perp(nPal.clone());
+      const d = deg(Math.atan2(new V3().crossVectors(p, b).dot(k.f1), p.dot(b)));
+      r = { k, Mo, Mu, Mra, ro, fi: deg(fi), errore: Math.abs(d) };
+      if (Math.abs(d) < 0.02) break;
+      ro += d;
+    }
+    r.pron = h.pron0 - (s === 'dx' ? 1 : -1) * r.ro;
+    return r;
   }
   // [segmento, da, a, massa ♂, CM ♂, massa ♀, CM ♀]: CM in frazione della lunghezza dal primo punto
   const DELEVA = [
@@ -529,7 +564,7 @@
         const pt = n => s ? (RP[n + '_' + s] || L[s][n] || C[n + '_' + s]) : RP[n];
         const P = pt(a).clone().lerp(pt(b), k);
         const seg = !s ? (nome === 'testa' || nome === 'tronco alto' ? 'tronco' : segTronco(P.y))
-          : nome === 'coscia' ? 'coscia_' + s : nome === 'gamba' ? 'gamba_' + s : nome === 'piede' ? 'piede_' + s : nome === 'braccio' ? 'braccio_' + s : nome === 'mano' ? 'mano_' + s : 'avambraccio_' + s;
+          : nome === 'coscia' ? 'coscia_' + s : nome === 'gamba' ? 'gamba_' + s : nome === 'piede' ? 'piede_' + s : nome === 'braccio' ? 'braccio_' + s : nome === 'mano' ? 'mano_' + s : 'ulna_' + s;
         out.push({ nome, s, m, P, seg });
       }
     }
@@ -1135,7 +1170,7 @@
         const dc = g.d0.clone().applyMatrix4(new M4().extractRotation(Ms));
         const q = new THREE.Quaternion().setFromUnitVectors(dc.normalize(), dt);
         const Mbr = new M4().makeTranslation(S.x, S.y, S.z).multiply(new M4().makeRotationFromQuaternion(q)).multiply(new M4().makeTranslation(-S.x, -S.y, -S.z)).multiply(Ms);
-        SEG['braccio_' + s].matrix.copy(Mbr); SEG['avambraccio_' + s].matrix.copy(Mbr); SEG['mano_' + s].matrix.copy(Mbr);
+        SEG['braccio_' + s].matrix.copy(Mbr); SEG['radio_' + s].matrix.copy(Mbr); SEG['ulna_' + s].matrix.copy(Mbr); SEG['mano_' + s].matrix.copy(Mbr);
         for (const k of DSEG) SEG[k + s].matrix.copy(Mbr);
         posti['spalla_' + s] = S;
         gam[s].spalla = phi; gam[s].scapola = ruot; gam[s].gomito = 0; gam[s].presa = 0; gam[s].prot = 0; gam[s].polso = undefined;
@@ -1147,7 +1182,9 @@
       const presa = (c.presa > 0 ? c.presa : stile.presa) / 2;
       const R = (c.sbarraMm || 29) / 2, comp = (c.compTess ?? 20) / 100;
       ist._phi = ist._phi || { dx: stile.phi, sx: stile.phi };
-      ist._th = ist._th || {};
+      // la soluzione del fotogramma precedente vale solo con lo stesso bilanciere e la stessa presa (altrimenti ricerca completa)
+      const chiaveMani = [c.bilanciere, c.presa, c.sbarraMm, c.compTess].join('|');
+      if (ist._thChiave !== chiaveMani) { ist._th = {}; ist._phi = { dx: stile.phi, sx: stile.phi }; ist._thChiave = chiaveMani; }
       for (let pass = 0; pass < (ist._rapido ? 1 : 2); pass++) {
         const cg = { dx: cingolo('dx', ist._phi.dx), sx: cingolo('sx', ist._phi.sx) };
         const bp = ['dx', 'sx'].map(s => { const r = BARRA[c.bilanciere](s, c); return r.P.clone().applyMatrix4(SEG[r.seg].matrix); });
@@ -1156,47 +1193,57 @@
         for (const s of ['dx', 'sx']) {
           const g = L[s], h = MANO[s], lat = s === 'dx' ? -1 : 1, sgn = s === 'dx' ? 1 : -1, S = cg[s].S;
           const ph = presaMano(s, R, comp, stile.sPalmo, stile.dita);
-          const P0 = barC.clone().add(new V3(lat * presa, 0, 0));            // punto sull'asse della sbarra (la sbarra è orizzontale lungo x)
+          // la presa si misura tra gli indici ("indici a 81 cm"): punto medio dell'indice chiuso, rispetto al punto d'appoggio del palmo
+          const di = h.dita[1], Mi = new M4(), qi = new V3(), ai = stile.dita && !stile.dita.includes(1) ? [0, 0, 0] : ph.ang[1].a;
+          for (let j = 0; j < 3; j++) { qi.add(di.Cp[j].clone().applyMatrix4(Mi)); Mi.multiply(rotAttorno(di.a, ai[j], di.Cp[j])); }
+          qi.multiplyScalar(1 / 3).sub(ph.Lp);
           const bm = new V3(-lat, 0, 0);                                     // lungo la sbarra verso il centro: lato del pollice
           const p1 = UP.clone().applyMatrix4(Rtor); p1.addScaledVector(bm, -p1.dot(bm)).normalize();
           const p2 = new V3().crossVectors(bm, p1);
           const hint = new V3(lat * stile.gomito[0], stile.gomito[1], stile.gomito[2]).applyMatrix4(Rtor).normalize();
           const FrT = new M4().makeBasis(h.e1, h.u, h.n).transpose();
           // gomito più alto della spalla: possibile solo nel front (gomiti alti); nel back squat è penalizzato
-          const avanti = new V3(0, 0, 1).applyMatrix4(Rtor), pen = (x, soglia) => Math.max(0, (soglia - x) / 0.2) ** 2;
+          const avanti = new V3(0, 0, 1).applyMatrix4(Rtor), su = UP.clone().applyMatrix4(Rtor), pen = (x, soglia) => Math.max(0, (soglia - x) / 0.2) ** 2;
           // nel back squat il gomito non sale sopra la spalla e non va davanti alla spalla (gomiti giù e indietro)
           // nel front rack i gomiti stanno avanti e alti (omero circa orizzontale)
           const alto = E => { const d = E.clone().sub(S);
             const p = (x) => Math.max(0, x / 25) ** 2;
             return 3 * (c.bilanciere === 'front' ? p(-d.y - 40) + p(d.y - 80) + p(150 - d.dot(avanti))      // gomiti alti e avanti
-              : c.bilanciere === 'low' ? p(d.y) + p(d.dot(avanti) + 80) + p(-d.y - 200)                    // gomiti indietro e in alto, non sopra la spalla
-              : p(d.y) + p(d.dot(avanti))); };
+              : c.bilanciere === 'low' ? p(d.y) + p(d.dot(avanti) + 60) + p(30 - lat * d.x)                 // gomiti indietro, non sopra la spalla, fuori dalla spalla (non dietro la schiena)
+              : p(d.y) + p(d.dot(avanti)) + p(30 - lat * d.x)); };
           // come si prende la sbarra: nel back squat il polso sta sotto la sbarra (dita verso l'alto che la avvolgono da dietro),
           // nel front rack la sbarra appoggia sulle dita con il palmo verso l'alto
           const verso = (uH, nP) => c.bilanciere === 'front'
             ? pen(nP.y, 0.4) + pen(-uH.dot(avanti), 0.2)          // palmo in su, dita verso la spalla
-            : c.bilanciere === 'low' ? pen(Math.max(nP.dot(avanti), -nP.y), 0.3)   // low bar: palmo in avanti o sopra la sbarra (come chi tiene il polso dritto)
-            : pen(uH.y, 0.5) + pen(nP.dot(avanti), 0.3);          // high bar: dita in su, palmo in avanti (mano dietro la sbarra)
-          const prova = (th, psi) => {
+                        : pen(uH.dot(su), 0.4) + pen(nP.dot(avanti), 0.3);          // dita in su, palmo in avanti (mano dietro la sbarra)
+          // ob: la sbarra può attraversare il palmo in diagonale (rotazione della mano attorno alla normale del palmo, nel back squat fino a ±35°)
+          const OB = c.bilanciere === 'front' ? 0 : rad(35);
+          const prova = (th, psi, ob = 0) => {
+            ob = clamp(ob, -OB, OB);
             const u = p1.clone().multiplyScalar(Math.cos(th)).addScaledVector(p2, Math.sin(th));
-            const Rq = new M4().makeBasis(bm, u, new V3().crossVectors(bm, u)).multiply(FrT);
+            let Rq = new M4().makeBasis(bm, u, new V3().crossVectors(bm, u)).multiply(FrT);
+            if (ob) Rq = new M4().makeRotationAxis(h.pal.clone().applyMatrix4(Rq).normalize(), ob).multiply(Rq);
+            const P0 = barC.clone(); P0.x += lat * presa - qi.clone().applyMatrix4(Rq).x;      // appoggio del palmo sull'asse della sbarra, con l'indice alla distanza scelta
             const Mh = new M4().makeTranslation(P0.x, P0.y, P0.z).multiply(Rq).multiply(new M4().makeTranslation(-ph.Lp.x, -ph.Lp.y, -ph.Lp.z));
             const W = h.W0.clone().applyMatrix4(Mh), k = ik(S, W, g.Lu, g.Lw, hint, psi), f = k.f1;
             const nPal = h.pal.clone().applyMatrix4(Rq), uH = h.u.clone().applyMatrix4(Rq);
             const polso = deg(Math.atan2(-f.dot(nPal), f.dot(uH))) - h.polso0;     // + flessione (verso il palmo), − estensione
-            const dev = deg(Math.asin(clamp(-f.dot(bm), -1, 1))) - h.dev0;         // + radiale (verso il pollice), − ulnare
+            const e1W = h.e1.clone().applyMatrix4(Rq);
+            const dev = deg(Math.asin(clamp(-f.dot(e1W), -1, 1))) - h.dev0;         // + radiale (verso il pollice), − ulnare (asse trasverso della mano)
             const b = nPal.clone().addScaledVector(f, -nPal.dot(f)).normalize();
             // angolo dal palmo in supinazione completa (lato anteriore dell'avambraccio verso l'omero); la posizione neutra (pollice in su) è a 90°
             let pron = -sgn * deg(Math.atan2(new V3().crossVectors(k.wfE, b).dot(f), k.wfE.dot(b))) - 90;   // + pronazione, − supinazione dalla neutra
             if (pron <= -180) pron += 360;
             const q = (v, pos, neg) => v > 0 ? v / pos : -v / neg;
             const cF = q(polso, ROM.polsoF, ROM.polsoE), cD = q(dev, ROM.rad, ROM.uln), cP = q(pron, ROM.pron, ROM.sup);
-            const fuori = x => Math.max(0, x - 1) ** 2 * 4;
+            const fuori = x => Math.max(0, x - 1) ** 2 * (c.bilanciere === 'front' ? 4 : 200);     // nel back squat le escursioni non si superano se c'è un'alternativa
             // comfort: posizione del polso scelta spontaneamente per la presa di forza (O'Driscoll 1992: ~35° estensione, ~7° ulnare);
             // fuori dalle escursioni la penalità cresce in fretta; il gomito preferisce la direzione tipica dello stile
-            const costo = ((polso - stile.polso) / 60) ** 2 + ((dev + 7) / 25) ** 2 + 0.5 * cP * cP + 0.3 * (deg(psi) / 90) ** 2 + alto(k.E) + verso(uH, nPal) + 2 * Math.max(0, (k.flex - 150) / 10) ** 2 + fuori(cF) + fuori(cD) + fuori(cP) + (Math.abs(k.manca) > 0.5 ? 100 + Math.abs(k.manca) : 0);
+            const costo = ((polso - stile.polso) / (c.bilanciere !== 'front' && polso > stile.polso ? (c.bilanciere === 'low' ? 12 : 25) : 60)) ** 2 +   // nel back squat la flessione del polso sotto la sbarra si evita (foto di riferimento)
+               ((dev + 7) / 25) ** 2 + 0.5 * cP * cP + 0.3 * (deg(psi) / 90) ** 2 + alto(k.E) + verso(uH, nPal) + 2 * Math.max(0, (k.flex - 150) / 10) ** 2 + fuori(cF) + fuori(cD) + fuori(cP) + 0.3 * (deg(ob) / 35) ** 2 + (c.bilanciere !== 'front' ? (deg(Math.asin(clamp(Math.abs(f.dot(bm)), 0, 1))) / 20) ** 2 : 0) +   // back squat: avambracci quasi verticali visti da dietro (foto)
+               (Math.abs(k.manca) > 0.5 ? 100 + Math.abs(k.manca) : 0);
             if (s === 'dx' && ist._dbgScan) ist._dbgScan.push([deg(th), deg(psi), costo, polso, dev, pron, k.manca, k.flex, k.E.z - P0.z, k.E.y - P0.y, verso(uH, nPal), alto(k.E), ...f.toArray(), ...uH.toArray(), ...nPal.toArray(), ...W.clone().sub(P0).toArray()]);
-            return { th, psi, costo, Mh, W, k, polso, dev, pron, nPal };
+            return { th, psi, ob, costo, Mh, W, k, polso, dev, pron, nPal, P0 };
           };
           // due gradi di libertà: rotazione della mano attorno alla sbarra (th) e rotazione del gomito attorno all'asse spalla–polso (psi).
           // Ricerca a griglia sul giro completo (prima volta o se la soluzione si perde), altrimenti attorno al fotogramma precedente.
@@ -1204,41 +1251,56 @@
           let best = null;
           const prendi = r => { if (!best || r.costo < best.costo) best = r; };
           // orientamento della mano tipico dello stile (direzione delle dita): la ricerca resta entro ±45° da qui
-          const su = UP.clone().applyMatrix4(Rtor);
           const tDir = c.bilanciere === 'front' ? avanti.clone().negate()                                // palmo in su, dita orizzontali verso la spalla
-            : c.bilanciere === 'low' ? avanti.clone() : su.clone();             // low: palmo sopra la sbarra (dita in avanti); high: dita in su
-          const th0 = Math.atan2(tDir.dot(p2), tDir.dot(p1)), TH = rad(c.bilanciere === 'front' ? 25 : 40);
+            : su.clone();   // back squat: dita in su
+          const th0 = Math.atan2(tDir.dot(p2), tDir.dot(p1)), TH = rad(c.bilanciere === 'front' ? 25 : c.bilanciere === 'low' ? 60 : 40);
           const thOk = th => th0 + clamp(Math.atan2(Math.sin(th - th0), Math.cos(th - th0)), -TH, TH);
-          const griglia = () => { for (let a = -6; a <= 6; a++) for (let b = -6; b < 6; b++) prendi(prova(th0 + a * TH / 6, b * rad(30))); };
-          if (ist._rapido && prec) best = prova(prec.th, prec.psi);      // passi del risolutore dell'equilibrio: mano del fotogramma precedente
+          const passi = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+          const affina = r => { for (let passo = rad(6); passo > rad(0.25); passo /= 2) for (let it = 0; it < 8; it++) {
+              const r0 = r;
+              for (const [a, b, o] of passi) { const n = prova(thOk(r.th + a * passo), clamp(r.psi + b * passo, rad(-180), rad(180)), r.ob + o * passo); if (n.costo < r.costo - 1e-9) r = n; }
+              if (r === r0) break; }
+            return r; };
+          // ricerca completa: griglia, poi si affinano i 5 candidati migliori lontani tra loro (il risultato non dipende da dove si parte)
+          const griglia = () => {
+            const tutti = []; for (let a = -6; a <= 6; a++) for (let b = -6; b < 6; b++) for (const o of OB ? [-1, -0.5, 0, 0.5, 1] : [0]) tutti.push(prova(th0 + a * TH / 6, b * rad(30), o * OB));
+            tutti.sort((x, y) => x.costo - y.costo);
+            const scelti = []; for (const r of tutti) { if (scelti.length >= 5) break; if (scelti.every(q => Math.abs(q.th - r.th) + Math.abs(q.psi - r.psi) + Math.abs(q.ob - r.ob) > rad(40))) scelti.push(r); }
+            scelti.forEach(r => prendi(affina(r)));
+          };
+          if (ist._rapido && prec) best = prova(prec.th, prec.psi, prec.ob || 0);      // passi del risolutore dell'equilibrio: mano del fotogramma precedente
           else {
-            if (prec) { for (let a = -4; a <= 4; a++) for (let b = -2; b <= 2; b++) prendi(prova(thOk(prec.th + a * rad(10)), prec.psi + b * rad(10))); }
+            if (prec) { for (let a = -4; a <= 4; a++) for (let b = -2; b <= 2; b++) prendi(prova(thOk(prec.th + a * rad(10)), prec.psi + b * rad(10), prec.ob || 0)); }
             else griglia();
-            for (let passo = rad(6); passo > rad(0.25); passo /= 2)
-              for (const [dt, dp] of [[passo, 0], [-passo, 0], [0, passo], [0, -passo]]) prendi(prova(thOk(best.th + dt), clamp(best.psi + dp, rad(-180), rad(180))));
+            best = affina(best);
             if (best.costo > 50 && prec) griglia();
-            ist._th[s] = { th: best.th, psi: best.psi };
+            ist._th[s] = { th: best.th, psi: best.psi, ob: best.ob };
           }
-          posti['mano_' + s] = P0.clone();
-          const k = best.k;
+          posti['mano_' + s] = best.P0.clone(); posti['indice_' + s] = qi.clone().applyMatrix4(new M4().extractRotation(best.Mh)).add(best.P0);
+          const oss = braccioOssa(s, S, best.W, best.nPal, hint, best.psi), k = oss.k;
           let Mh = best.Mh;
           if (Math.abs(k.manca) > 0.5) { const sh = k.Wr.clone().sub(best.W); Mh = new M4().makeTranslation(sh.x, sh.y, sh.z).multiply(Mh); }  // il braccio non arriva: la mano resta col polso
-          const wf = best.nPal.clone().addScaledVector(k.f1, -best.nPal.dot(k.f1)).normalize();
-          SEG['braccio_' + s].matrix.copy(rigido(base3(g.d0, g.av0), base3(k.d1, k.w1), g.S, S));
-          SEG['avambraccio_' + s].matrix.copy(rigido(base3(g.w0, h.palAv), base3(k.f1, wf), g.E, k.E));   // l'avambraccio ruota con il palmo (prono-supinazione)
+          {   // angoli del polso con l'avambraccio definitivo
+            const Rh = new M4().extractRotation(best.Mh);
+            best.polso = deg(Math.atan2(-k.f1.dot(best.nPal), k.f1.dot(h.u.clone().applyMatrix4(Rh)))) - h.polso0;
+            best.dev = deg(Math.asin(clamp(-k.f1.dot(h.e1.clone().applyMatrix4(Rh)), -1, 1))) - h.dev0; best.pron = oss.pron;
+          }
+          SEG['braccio_' + s].matrix.copy(oss.Mo);
+          SEG['ulna_' + s].matrix.copy(oss.Mu); SEG['radio_' + s].matrix.copy(oss.Mra);
           SEG['mano_' + s].matrix.copy(Mh);
+          const phD = best.ob ? presaMano(s, R, comp, stile.sPalmo, stile.dita, Math.round(deg(best.ob) / 5) * 5) : ph;   // dita chiuse sulla sbarra in diagonale
           posti['gomito_' + s] = k.E.clone(); posti['polso_' + s] = h.W0.clone().applyMatrix4(Mh); posti['mcp_' + s] = h.Cm.clone().applyMatrix4(Mh); posti['palmo_' + s] = h.Cm.clone().add(h.pal).applyMatrix4(Mh);
           for (let i = 0; i < 5; i++) {
             const d = h.dita[i], M = Mh.clone();
-            for (let j = 0; j < 3; j++) { M.multiply(rotAttorno(d.a, ph.ang[i].a[j], d.Cp[j])); SEG[`dito${i}${j}_${s}`].matrix.copy(M).multiply(d.pre); }
+            for (let j = 0; j < 3; j++) { M.multiply(rotAttorno(d.a, phD.ang[i].a[j], d.Cp[j])); SEG[`dito${i}${j}_${s}`].matrix.copy(M).multiply(d.pre); }
           }
           const phi = deg(k.d1.angleTo(giu));
           cambia = Math.max(cambia, Math.abs(phi - ist._phi[s])); ist._phi[s] = phi;
           posti['spalla_' + s] = S;
-          const dm = j => ph.ang.slice(1).reduce((t, x) => t + x.a[j] + Math.max(0, h.dita[ph.ang.indexOf(x)].riposo[j]), 0) / 4;
+          const dm = j => phD.ang.slice(1).reduce((t, x) => t + x.a[j] + Math.max(0, h.dita[phD.ang.indexOf(x)].riposo[j]), 0) / 4;
           Object.assign(gam[s], { spalla: phi, scapola: cg[s].ruot, gomito: k.flex, presa: k.manca, prot: cg[s].prot,
-            polso: best.polso, deviazione: best.dev, pronazione: best.pron, mcp: dm(0), pip: dm(1), dip: dm(2),
-            margineDita: Math.min(...ph.ang.map(x => x.libero ? 1e9 : x.min)), ditaSenzaContatto: ph.ang.slice(1).filter(x => !x.libero && !x.contatto[0] && !x.contatto[1] && !x.contatto[2]).length, palmoSpinto: ph.pen });
+            polso: best.polso, deviazione: best.dev, pronazione: best.pron, radioUlna: oss.ro, erroreRadio: oss.errore, mcp: dm(0), pip: dm(1), dip: dm(2),
+            margineDita: Math.min(...phD.ang.map(x => x.libero ? 1e9 : x.min)), ditaSenzaContatto: phD.ang.slice(1).filter(x => !x.libero && !x.contatto[0] && !x.contatto[1] && !x.contatto[2]).length, palmoSpinto: ph.pen });
         }
         if (cambia < 2) break;
       }
@@ -1263,7 +1325,7 @@
         ginocchio_oltre_punta: m.K.clone().sub(g.punta.clone().applyMatrix4(m.Pf)).dot(m.pole),
         ginocchio_vs_punta: m.fl > 20 && kh.length() > 5 ? deg(Math.atan2(new V3().crossVectors(m.pole, kh).y, m.pole.dot(kh))) : 0,
         spalla_rel: m.spalla, scapola: m.scapola, gomito: m.gomito, prot: m.prot, presa: m.presa,
-        margineDita: m.margineDita, polso: m.polso, deviazione: m.deviazione, pronazione: m.pronazione, mcp: m.mcp, pip: m.pip, dip: m.dip, ditaSenzaContatto: m.ditaSenzaContatto, palmoSpinto: m.palmoSpinto, distacco_anca: Math.max(0, m.dist - tb[s].g[0].D),
+        margineDita: m.margineDita, polso: m.polso, deviazione: m.deviazione, pronazione: m.pronazione, radioUlna: m.radioUlna, erroreRadio: m.erroreRadio, mcp: m.mcp, pip: m.pip, dip: m.dip, ditaSenzaContatto: m.ditaSenzaContatto, palmoSpinto: m.palmoSpinto, distacco_anca: Math.max(0, m.dist - tb[s].g[0].D),
       };
     }
     misure.retroversione = rho;
@@ -1502,7 +1564,7 @@
     { sez: 'Bilanciere e presa', id: 'bil', ries: c => c.bilanciere === 'nessuno' ? 'senza' : `${{ front: 'front', high: 'high bar', low: 'low bar' }[c.bilanciere]} · ${String(c.caricoKg).replace('.', ',')} kg` },
     { k: 'bilanciere', scelte: [['nessuno', 'Senza bilanciere'], ['front', 'Front squat (sui deltoidi anteriori)'], ['high', 'High bar (trapezio, sotto C7)'], ['low', 'Low bar (sotto la spina della scapola)']] },
     { k: 'caricoKg', min: 25, max: 400, step: 2.5, nome: 'Carico totale (bilanciere compreso)', fmt: v => v.toFixed(1).replace('.0', '') + ' kg', se: c => c.bilanciere !== 'nessuno' },
-    { k: 'presa', min: 0, max: 900, step: 10, nome: 'Larghezza presa (centro mani; 0 = tipica dello stile)', fmt: v => v > 0 ? v.toFixed(0) + ' mm' : 'tipica', se: c => c.bilanciere !== 'nessuno' },
+    { k: 'presa', min: 0, max: 1000, step: 10, nome: 'Presa: distanza tra gli indici (tacche a 81 cm; 0 = tipica dello stile)', fmt: (v, c) => v > 0 ? (v / 10).toFixed(0) + ' cm' : c && SCAP[c.bilanciere] ? `tipica, ${SCAP[c.bilanciere].presa / 10} cm` : 'tipica', se: c => c.bilanciere !== 'nessuno' },
     { k: 'sbarraMm', min: 25, max: 35, step: 0.5, nome: 'Diametro sbarra (IPF 28–29, squat bar 32)', fmt: v => v.toFixed(1) + ' mm', se: c => c.bilanciere !== 'nessuno' },
     { k: 'compTess', min: 0, max: 60, step: 5, nome: 'Compressione dei tessuti sotto la sbarra (mani e spalle, stima)', fmt: v => v.toFixed(0) + '%', se: c => c.bilanciere !== 'nessuno' },
     { sez: 'Posizione dei piedi', id: 'piedi', ries: c => `${c.larghezza} mm · punte ${c.extrarot}°${c.tallone ? ' · tallone ' + c.tallone + ' mm' : ''}` },
@@ -1562,9 +1624,9 @@
         continue;
       }
       const d = document.createElement('div'); d.className = 'cursore';
-      d.innerHTML = `<label>${r.nome}<b>${r.fmt(c[r.k])}</b></label><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${c[r.k]}">`;
+      d.innerHTML = `<label>${r.nome}<b>${r.fmt(c[r.k], c)}</b></label><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${c[r.k]}">`;
       const inp = d.querySelector('input');
-      inp.oninput = () => { c[r.k] = parseFloat(inp.value); c.preset = null; d.querySelector('b').textContent = r.fmt(c[r.k]); aggiornaRies();
+      inp.oninput = () => { c[r.k] = parseFloat(inp.value); c.preset = null; d.querySelector('b').textContent = r.fmt(c[r.k], c); aggiornaRies();
         document.querySelectorAll('#preset button').forEach(b => b.classList.remove('on')); rifai(); };
       box.appendChild(d);
     }
@@ -1722,8 +1784,8 @@
       const fuori = [oltre(dx.polso, ROM.polsoF, ROM.polsoE, 'polso in flessione', 'polso in estensione'), oltre(dx.deviazione, ROM.rad, ROM.uln, 'deviazione radiale', 'deviazione ulnare'),
         oltre(dx.pronazione, ROM.pron, ROM.sup, 'pronazione', 'supinazione')].filter(Boolean);
       if (fuori.length) out.push(`Il polso esce dalle escursioni normali: ${fuori.join(', ')}. ` +
-        (c.bilanciere === 'high' ? 'Cambia la larghezza della presa.'
-          : `Con questo scheletro la sbarra ${c.bilanciere === 'low' ? 'del low bar' : 'del front rack'} sta troppo vicina al centro della spalla: con queste lunghezze di braccio (${f0(L.dx.Lu)} mm) e avambraccio (${f0(L.dx.Lw)} mm) il gomito non può mettersi in linea con la mano, quindi il polso deve piegarsi. Allargare la presa non aiuta: è un limite delle proporzioni, non della tecnica.`));
+        (c.bilanciere === 'front' ? `Nel front rack il modello non tiene ancora bene la posizione della mano sulla sbarra (in revisione): il valore del polso non è affidabile.`
+          : `Con presa stretta e gomiti dietro, la sbarra resta troppo vicina alla spalla rispetto alla lunghezza dell'avambraccio (braccio ${f0(L.dx.Lu)} mm, avambraccio ${f0(L.dx.Lw)} mm) e il polso deve piegarsi. Allarga la presa: nel low bar, con questo scheletro, il polso resta piegato verso il dorso con gli indici da circa 60 cm in su.`));
       if (dx.ditaSenzaContatto > 0) out.push(`${dx.ditaSenzaContatto} dita su 4 non toccano la sbarra neanche a flessione massima: la sbarra è troppo sottile per questa mano o la compressione dei tessuti è troppo bassa.`);
     }
     if (c.bilanciere !== 'nessuno' && dx.presa !== undefined) {
@@ -1905,6 +1967,7 @@
     Bacino: la retroversione ruota il bacino attorno all'asse delle anche e si scarica in parti uguali sui 6 livelli lombari (T12–S1); il torace mantiene l'inclinazione comandata. Valori di letteratura scarsi (compenso che inizia intorno a 110° di flessione d'anca: Mata 2021, Int J Exerc Sci): da tarare.<br><br>
     <b>Limiti articolari</b> (attivo / passivo, gradi; dove non c'è fonte il valore è a memoria e va verificato): dorsiflessione tibio-tarsica 20 / 38: attiva a catena aperta ~20° (a memoria); passiva = blocco osseo calcolato dalle mesh: cartilagine di 1,1 mm sull'astragalo e 1,16 mm sulla tibia (Millington 2007, cadavere, PubMed 16949841), quindi 2,3 mm sulla cupola e nessuna sul collo dell'astragalo, che non è articolare; il bordo anteriore della tibia tocca il collo a ~33° nelle mesh; il limite è messo a 38°, media della letteratura per la sola tibio-tarsica (91,8% di 39–45°), accettando ~4 mm di compenetrazione in fondo. In letteratura il weight-bearing lunge dà 39–45° di inclinazione tibiale (Bennell 1998, PubMed 11676731; validità della misura: J Sci Med Sport 2017, PubMed 28108266), di cui il 91,8% alla tibio-tarsica (Smith MD et al. 2019, JOSPT, PubMed 31337266): il blocco a 30° di queste mesh è quindi più basso del reale, probabilmente per la cerniera rigida. Mesopiede 2 / 4: il retropiede (calcagno + astragalo) ruota sull'appoggio del tallone, l'arco si abbassa; contribuisce l'8,2% del totale (Smith et al. 2019), cioè ~9% della tibio-tarsica; in cammino talonavicolare ~7–8° e calcaneocuboidea ~2–8° sagittali (Lundgren 2008; revisione J Foot Ankle Res 2009); i limiti 2 / 4 sono stime. Cartilagine/spazi: ginocchio 5 mm (spazio radiografico in carico 4,8–5,7 mm, PMC2542509; MRI: femore 2,34 mm + tibia ~1,6 mm), anca 3,8 mm medi tra testa e acetabolo nelle mesh (letteratura 1,3–3,0 + 0,8–2,3 mm), femoro-rotulea 5 mm (dati scarsi: troclea 3,6–4,4 mm in giovani). sottoastragalica: arco totale eversione–inversione 37,3±5,9° sotto carico (Beimers 2008, TC) e 31,5±9,1° (TC dinamica con carico simulato, Tejero 2023, Foot Ankle Surg); la ripartizione supinazione 20–25 / pronazione 8–12 è a memoria; rotazione assiale passiva del ginocchio a 90°: 4,0±2,0° con 2,5 Nm (PLoS One 2016, PMC4965218), 17,5–20° con 4 Nm (Lorenz 2015, misura robotica in vivo, PMC4669663): uso 15° come passivo, 0 come attivo; flessione del ginocchio: attiva 137,7° M / 141,9° F a 20–44 anni (Soucie 2011, CDC), passiva ~152–156° in accosciata e inginocchiamento, con contatto coscia–polpaccio da ~130° (PubMed 17512647); anca (passivi, supino, AAOS riportati in Sports Health, PMC8167346): flessione 128,4±6,7°, abduzione 33,0±4,8°, rotazione interna 42,1±9,6°, esterna 43,9±8,4°; Soucie 2011: flessione 130,4° M / 133,8° F; i valori attivi dell'anca sono a memoria; colonna lombare: per livello mediana 6,6° (studio radiologico, 602 pazienti, Galbusera 2021, Eur Spine J) → ~40° su 6 livelli; 55° passivo a memoria. I limiti di caviglia, sottoastragalica e lassità del ginocchio entrano nel calcolo; gli altri sono solo segnalati (la posa li prende dal copione). Abduzione e rotazione dell'anca: angoli di Euler del femore nel bacino rispetto alla stazione eretta del dataset (con la stance larga partono già diversi da zero).<br><br>
     <b>Baricentro</b>: masse e posizione del baricentro di ogni segmento da de Leva 1996 (J Biomech 29:1223, tabelle uomo/donna, file BMClab/BMC), tronco diviso in tre parti (C7–xifoide, xifoide–ombelico, ombelico–centro anche), testa vertice–C7. L'ombelico non è sullo scheletro: stimato all'altezza del disco L3-L4, 20 mm davanti alla linea xifoide–sinfisi. In piedi il baricentro risulta al 55% della statura (uomo) e 55% (donna). Il campione di de Leva/Zatsiorsky sono giovani studenti di educazione fisica, non powerlifter. Squat lento: il punto di pressione sul piede coincide con la proiezione del baricentro (equilibrio statico); l'inerzia non è considerata. Carico sull'avampiede: leva semplice tra tallone e teste metatarsali (stima). <b>Bilanciere</b>: high bar sul trapezio subito sotto C7 (centro della sbarra 20 mm sotto e 35 mm dietro l'apice della spinosa), low bar sotto la spina della scapola sul deltoide posteriore (45 mm sotto il punto più posteriore della spina, 30 mm dietro; ~5 cm più in basso dell'high bar), front sui deltoidi anteriori all'altezza media della clavicola: i repere sono quelli descritti in letteratura (Glassbrook 2017, JSCR; Medicina 2026). L'altezza viene dai repere ossei, la profondità no: la sbarra si posa sulla pelle del dataset (BodyParts3D FJ2810, metà destra, fascia di ±24 cm) e affonda della percentuale scelta dello spessore dei tessuti sotto il contatto; la pelle è quella in piedi a braccia lungo i fianchi (non tiene conto di trapezi e deltoidi contratti né delle scapole addotte). Bilanciere e dischi secondo l'IPF Technical Rulebook 2026 (2.3–2.4): lunghezza 2,2 m, 1,31–1,32 m tra i collari, impugnatura 28–29 mm, manicotti 50–52 mm, bilanciere + collari 25 kg, tacche a 81 cm, dischi Ø ≤ 45 cm, ≥ 20 kg spessi ≤ 6 cm, ≤ 15 kg ≤ 3 cm, più pesanti all'interno; colori 25 rosso, 20 blu, 15 giallo; 25/20/15 kg Ø 45 cm, spessi 27/20/19 mm (Eleiko IPF); 10 kg Ø 325 mm verde, 5 kg Ø 228 mm bianco, 2,5 kg Ø 190 mm nero, 1,25 kg Ø 160 mm cromo (diametri XMARK e Strength Shop, colori Eleiko); collari e larghezza delle tacche stimati. Le braccia seguono il copione e restano tese: non impugnano il bilanciere (nel back squat spostano il baricentro di ~1 cm in avanti). <b>Equilibrio vincolato</b>: la correzione per portare il baricentro sul punto scelto si divide tra bacino, tronco, caviglia e braccia nelle proporzioni scelte; un compenso bloccato da un limite (es. caviglia a fine corsa) cede la sua quota agli altri.<br><br>
+    <b>Braccia e presa</b>: la larghezza della presa è la distanza tra gli indici sulla sbarra (tacche a 81 cm); predefinita 75 cm nel low bar e 60 cm nell'high bar (scelte nostre, regolabili). Gomito: asse di flessione per i centri di troclea e capitello, misurati sull'osso. L'ulna segue solo la flessione; il radio ruota attorno all'asse testa del radio – testa dell'ulna e porta con sé la mano. Nel low bar il polso si piega verso il dorso; con presa stretta non ci riesce e si raddrizza o si flette. <b>Front rack ancora da correggere</b>: il polso risulta flesso invece che esteso.<br><br>
     <b>Tessuti molli (in sviluppo, si accendono in Regole → Corpo e tessuti molli)</b>: <b>limite attuale</b>: sono solo ingombro geometrico. Tubi rigidi; oltre la compressione scelta c'è uno stop secco (il ginocchio non si flette oltre, il tronco smette di inclinarsi). Non calcolano forze di contatto, resistenza elastica, lo scarico del momento sul ginocchio né il rimbalzo in risalita, e non si deformano. Stiamo sviluppando la versione con resistenza elastica: forza in funzione della compenetrazione, tarata sulla curva forza–flessione di Zelle 2007. Coscia, gamba e addome sono "tubi" ricavati dalla pelle del dataset (BodyParts3D FJ2810): sezioni perpendicolari all'osso con il raggio della pelle in 24 direzioni. Le circonferenze della pelle del dataset (coscia 62 cm, polpaccio 41, vita 87) corrispondono a un uomo di ~80 kg secondo ANSUR II. Le circonferenze per peso, statura, sesso e percentile vengono dalle regressioni log-log su ANSUR II (US Army 2012, 4.082 uomini e 1.986 donne, dati pubblici, openlab.psu.edu/ansur2; R² 0,71–0,86); i tubi si allargano in proporzione (l'addome con circonferenza vita ai lati e profondità vita davanti). Contatto = compenetrazione tra i tubi; compressione = compenetrazione divisa per lo spessore dei tessuti dei due lati (raggio meno 15 mm di osso). Taratura sull'uomo mediano di 80 kg: contatto coscia–polpaccio da ~123° e blocco a ~149° con compressione massima 50%; confronto: Zelle 2007 (Clin Biomech, PubMed 17512647: nessun contatto sotto 130°, flessione massima in squat 151,8°, forza 34% del peso per gamba); in un altro studio l'inizio nei maschi è a ~121° (J Biomech 2017). Per ottenerlo si escludono gli ultimi 10 cm di coscia e i primi 8 cm di gamba vicino al ginocchio, e i 16 cm prossimali di coscia e gli ultimi 10 cm di addome vicino all'inguine (lì la pelle si piega con l'articolazione): scelte di taratura. Il contatto addome–coscia non ha dati per lo squat (Singh 2013, J Appl Biomech, PubMed 23183157: obesi seduti, forza ~10% del peso): è una stima geometrica tarata solo perché l'uomo mediano di 80 kg non tocchi prima di ~120° di anca. Con "fermano": oltre il blocco il ginocchio si flette meno e il tronco si raddrizza (l'addome segue i segmenti lombari: si cerca l'inclinazione più alta con compressione entro il massimo); se poi il baricentro non arriva al punto scelto, compare l'avviso dell'equilibrio. I volumi visibili non si schiacciano: dove si toccano si vedono compenetrati (con compressione 50% anche 5-9 cm in un addome grande). ANSUR II sono militari: oltre ~124 kg (uomini) è un'estrapolazione; non distingue muscolo e grasso, per questo ci sono i percentili di cosce e addome.<br><br>
     Limiti: le mesh non hanno cartilagini né menischi (spazi lasciati vuoti); spalla con ritmo scapolo-omerale fisso.<br><br>
     BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.<br>Laboratorio squat v0 di Lorenzo Di Maio (@dmax23), codice MIT: github.com/dmax23-it/laboratorio-squat. Se lo usi per video o reel, citami: mi fa piacere.`;

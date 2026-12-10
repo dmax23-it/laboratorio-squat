@@ -79,6 +79,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 # dopo aver cambiato ossa o regole del ginocchio (~2 min) · after changing bones or knee rules:
 .venv/bin/python -I script/centri_articolari.py dati/ossa_sim
+.venv/bin/python -I script/asse_gomito.py dati/ossa_sim
 .venv/bin/python -I script/cinematica_articolare.py dati/ossa_sim --simmetrico
 
 # controlli · checks
