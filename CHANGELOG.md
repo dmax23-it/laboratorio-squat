@@ -79,3 +79,9 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - Stacco: mantenute solo le cache indicizzate dagli ingressi completi, con calcoli deterministici.
 - Test ripetibile: `.venv/bin/python -I script/verifica_determinismo.py index.html controlli/determinismo`.
 - Otto casi: matrici identiche dopo copie e salti temporali; nessun errore JavaScript. Il criterio assoluto di 1° ogni 0,02 s non è soddisfatto dal copione veloce predefinito; risultati e distinzione dalla continuità documentati nel `CLAUDE.md` locale.
+## 11 dicembre 2026 — Vincolo sbarra–spalle nello stacco
+
+- Regola predefinita impostata su `Dal copione, il tronco compensa`.
+- All'istante 0 la sbarra resta a terra quando la caviglia è numerica; nella fase successiva, con caviglia impostata, presa e verticale delle spalle vengono risolte insieme.
+- Celle vuote, `=` e `auto` della caviglia restano automatiche.
+- Ricostruiti i file HTML e verificati Chromium, presa/allineamento e assenza di errori JavaScript.

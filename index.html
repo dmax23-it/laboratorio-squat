@@ -1272,7 +1272,7 @@
   // curve in partenza: gradi rispetto alla stazione eretta (+ flessione). "leggera": ogni curva trascina l'altra di una quota
   const curve = c => { const k = c.influenza === 'leggera' ? c.trascina / 100 : 0; return { lombare: c.retro + k * c.dorso, dorsale: c.dorso + k * c.retro }; };
   const STACCO0 = { limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 320, extrarot: 14,
-    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'equilibrio' };
+    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'copioneTronco' };
   const PRESETS = {
     squat: {
       'Rigido': { ...BAR_SQ, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
@@ -1659,7 +1659,7 @@
       const zG = profiloGambe(SEG, c, R);
       ist._phi = ist._phi || { dx: stile.phi, sx: stile.phi }; ist._fb = ist._fb || { dx: new V3(0, -1, 0), sx: new V3(0, -1, 0) };
       ist._elv = ist._elv || { dx: 0, sx: 0 };      // presa mista: il braccio supinato è più lungo di qualche mm, la differenza la assorbono le spalle (1-2°)
-      const cavigliaImpostata = Number.isFinite(p.caviglia) && c.cavigliaStacco !== 'equilibrio';
+      const cavigliaImpostata = Number.isFinite(p.caviglia) && c.cavigliaStacco !== 'equilibrio' && !p._autoCaviglia;
       const yTerra = altezzaTerra(c), zTerra = zG(yTerra);
       let y = ist._barra ? ist._barra.y : C.S_dx ? C.S_dx.y - 600 : terra + 600, z = zG(y), fin = null, cg;
       const provaBraccia = (yy, zz) => {
@@ -1688,22 +1688,42 @@
         const dif = (fin.dx.k.manca - fin.sx.k.manca) / 2;
         return { err, dif };
       };
+      const limiteSollevata = c._forzaSollevamento && !c._vincolaTerra ? yTerra - 2 : Infinity;
       for (let pass = 0; pass < 14; pass++) {
         const { err, dif } = provaBraccia(y, z);
         ist._barra = new V3(Mr.x, y, z);
         if (Math.abs(err) < 0.15 && Math.abs(dif) < 0.15 && pass > 1) break;
         ist._elv.dx = clamp(ist._elv.dx - dif / 2.6, -5, 5); ist._elv.sx = -ist._elv.dx;
-        y += clamp(err, -150, 150);
+        y = Math.min(limiteSollevata, y + clamp(err, -150, 150));
         z = zG(y);
       }
+      if (c._forzaSollevamento && !c._vincolaTerra && y > yTerra - 2) {
+        y = yTerra - 2;
+        z = zG(y);
+        provaBraccia(y, z);
+        ist._barra = new V3(Mr.x, y, z);
+      }
+      // Quando la sbarra è sollevata segue la verticale del centro delle spalle.
+      // La partenza resta invece libera di usare il punto di contatto a terra.
+      if (c._forzaSollevamento && !c._vincolaTerra && y <= yTerra - 1 && fin) {
+        for (let pass = 0; pass < 5; pass++) {
+          const zPiombo = (fin.dx.S.z + fin.sx.S.z) / 2;
+          const dz = zPiombo - z;
+          if (Math.abs(dz) < 0.5) break;
+          z += dz;
+          const q = provaBraccia(y, z);
+          y = Math.min(limiteSollevata, y + clamp(q.err, -80, 80));
+          ist._barra = new V3(Mr.x, y, z);
+        }
+      }
       let barraScivola = 0;
-      if (cavigliaImpostata && Math.abs(y - yTerra) > 1) {
+      if (cavigliaImpostata && !c._forzaSollevamento && (y > yTerra + 1 || (c._vincolaTerra && Math.abs(y - yTerra) > 1))) {
         // Se la caviglia richiesta porta la sbarra fuori dalla quota del pavimento,
         // si cerca la presa alla quota del pavimento, anche quando si è sollevata.
         // L'eventuale differenza sagittale è lo scivolamento: parte dal primo contatto del profilo della gamba.
         y = yTerra; z = zTerra;
         let q = provaBraccia(y, z);
-        for (let pass = 0; pass < 10; pass++) {
+        for (let pass = 0; pass < 10 && !c._vincolaTerra; pass++) {
           const dz = 40, q2 = provaBraccia(y, z + dz), der = (q2.err - q.err) / dz;
           if (Math.abs(q.err) < 0.15 && Math.abs(q.dif) < 0.15) break;
           const passo = Math.abs(der) > 1e-4 ? clamp(-q.err / der, -40, 40) : 40;
@@ -2098,13 +2118,13 @@
     if (c.cavigliaStacco === 'equilibrio' || !chiavi.length) return null;
     let i = 0; while (i < chiavi.length - 2 && t > chiavi[i + 1].t) i++;
     const a = chiavi[i].caviglia, b = chiavi[i + 1].caviglia;
-    if (a === TERRA || b === TERRA) return null; // auto in almeno uno dei due estremi
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a === TERRA || b === TERRA) return null; // auto in almeno uno dei due estremi
     return a + (b - a) * liscio(clamp((t - chiavi[i].t) / Math.max(chiavi[i + 1].t - chiavi[i].t, 1e-6), 0, 1));
   }
   function equilibraStacco(ist, c, gin, tronco, cavForzata = null) {
     // Le prove e i risultati in cache devono dare la stessa soluzione a parità di ginocchio e tronco.
     dimentica(ist, true);
-    const val = cav => { ist._rapido = true; posa({ caviglia: cav, ginocchio: gin, tronco, braccia: 0 }, ist, c); ist._rapido = false; const b = baricentro(ist, c); return { b, e: b.G.z - (b.zT + c.puntoPiede / 100 * (b.zP - b.zT)) }; };
+    const val = cav => { ist._rapido = true; posa({ caviglia: cav, ginocchio: gin, tronco, braccia: 0, _autoCaviglia: !Number.isFinite(cavForzata) }, ist, c); ist._rapido = false; const b = baricentro(ist, c); return { b, e: b.G.z - (b.zT + c.puntoPiede / 100 * (b.zP - b.zT)) }; };
     if (Number.isFinite(cavForzata)) { const r = val(cavForzata); return { cav: cavForzata, b: r.b, e: r.e, y: ist._barra.y }; }
     let x0 = ist._cav ?? 10, r0 = val(x0), x1 = x0 - r0.e / 12, r1 = r0;
     if (Math.abs(r0.e) > 0.3) { r1 = val(x1);
@@ -2141,14 +2161,15 @@
     // caviglia avviene poi nella posa della sbarra, che può scorrere in avanti.
     if (Number.isFinite(cavForzata)) {
       const auto = partenza(ist, { ...c, cavigliaStacco: 'equilibrio' });
-      const { g, t } = auto; equilibraStacco(ist, c, g, t, cavForzata);
+      const g = auto.g < 30 ? 75 : auto.g, t = auto.t < 30 ? 69 : auto.t;
+      equilibraStacco(ist, c, g, t, cavForzata);
       const m = ist.misure, q = { g, t, e: m.braccio_vert - c.inclBraccio, ok: Math.abs(m.braccio_vert - c.inclBraccio) < 0.5 };
       q.m = { anche: m.anche_altezza, tronco: q.t, linea: m.esc.tronco, anca: m.dx.anca_bacino, ginocchio: m.dx.ginocchio, caviglia: m.dx.caviglia, leva: m.leva_anca };
       return (ist._pt[ch] = q);
     }
     const neutro = !c.retro && !c.dorso && !c.scapole, base = neutro || c.regola === 'braccio' ? null : partenza(ist, { ...c, ...NEUTRO, regola: 'braccio' });
     const f = g => { const t = troncoTerra(ist, c, g, cavForzata); equilibraStacco(ist, c, g, t, cavForzata); return { g, t, e: !base ? ist.misure.braccio_vert - c.inclBraccio : c.regola === 'tronco' ? (t - base.t) / 2 : 0 }; };
-    let a = f(base ? base.g : 65), q = a;
+    let a = f(base ? base.g : 75), q = a;
     if (Math.abs(a.e) > 0.05) {
       let b = f(clamp(a.g + clamp(a.e * 2.4, -25, 25) + 0.01, 10, 125)); q = b;
       for (let it = 0; it < 9 && Math.abs(q.e) > 0.05; it++) { const d = b.e - a.e; const g = clamp(Math.abs(d) > 1e-6 ? b.g - b.e * (b.g - a.g) / d : b.g + 2, Math.max(10, b.g - 25), Math.min(125, b.g + 25)); q = f(g); a = b; b = q; }
@@ -2178,6 +2199,24 @@
     }
     return t;
   }
+  // Con la caviglia imposta, il tronco da solo può non chiudere la presa.
+  // Si prova anche il ginocchio del modello, senza introdurre nuovi limiti:
+  // 0–150° è l'intervallo già usato dal cursore del copione.
+  function compensaStacco(ist, c, gin0, cav, tr0) {
+    const candidati = [0, -10, 10, -20, 20, -40, 40, -60, 60, -80, 80].map(d => clamp(gin0 + d, 0, 150));
+    let best = null;
+    for (const gin of [...new Set(candidati)]) {
+      const tr = troncoCompensaStacco(ist, c, gin, cav, tr0);
+      const prove = c._vincolaTerra ? [tr - 20, tr - 10, tr, tr + 10, tr + 20] : [tr];
+      for (const tt of prove) {
+        const r = equilibraStacco(ist, c, gin, tt, cav);
+        const presa = Math.max(Math.abs(ist.misure.dx?.presa || 0), Math.abs(ist.misure.sx?.presa || 0));
+        const score = presa * (c._vincolaTerra ? 100 : 10) + Math.abs(r.e) * (c._vincolaTerra ? 0.2 : 2) + Math.abs(gin - gin0) * 0.05 + Math.abs(tt - tr) * 0.02;
+        if (!best || score < best.score) best = { gin, tr: tt, score };
+      }
+    }
+    return best || { gin: gin0, tr: tr0 };
+  }
   let tContr = 0, cContr = '';
   function disegnaContributiSe() { const c = JSON.stringify(cfg[modo === 'B' ? 'B' : 'A']); if (c !== cContr) { cContr = c; disegnaContributi(); } }
   function disegnaContributi() {      // si aggiorna quando i cursori si fermano
@@ -2204,16 +2243,22 @@
     aggiornaVolumi(ist, c); riferimento(c);
     const cav = c.cavigliaStacco === 'equilibrio' ? null : (p.t !== undefined ? cavigliaCopione(c, p.t) : Number.isFinite(p.caviglia) ? p.caviglia : null);
     let gin = p.ginocchio, tr = p.tronco;
+    const partenzaTerra = p.t !== undefined && p.t <= 1e-9;
+    const primoNumero = chiavi.find(k => (Number.isFinite(k.ginocchio) && k.ginocchio !== TERRA) || (Number.isFinite(k.tronco) && k.tronco !== TERRA));
+    const inFaseSollevata = Number.isFinite(cav) && p.t !== undefined && primoNumero && p.t > primoNumero.t + 1e-6;
+    const cPosa = { ...c, ...(partenzaTerra ? { _vincolaTerra: true } : {}), ...(inFaseSollevata ? { _forzaSollevamento: true } : {}) };
     if (p.t !== undefined) {
       const T = chiavi.map(k => k.t);
       const G = chiavi.map(k => k.ginocchio === TERRA ? partenza(ist, c).g : k.ginocchio);
       const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, c).t : troncoTerra(ist, c, G[i], Number.isFinite(k.caviglia) && c.cavigliaStacco !== 'equilibrio' ? k.caviglia : null)) : k.tronco);
       const passa = tipoPasso === 'continua' ? pchip : aFermate; gin = passa(T, G, p.t); tr = passa(T, Y, p.t);
     } else { if (gin === TERRA) gin = partenza(ist, c).g; if (tr === TERRA) tr = troncoTerra(ist, c, gin, cav); }
-    if (Number.isFinite(cav) && c.cavigliaStacco === 'copioneTronco') tr = troncoCompensaStacco(ist, c, gin, cav, tr);
-    let r = equilibraStacco(ist, c, gin, tr, cav); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
-    if (!Number.isFinite(cav) && r.y < yT - 1) { tr = troncoTerra(ist, c, Math.round(gin * 2) / 2); r = equilibraStacco(ist, c, gin, tr); ist.misure.sottoTerra = true; }      // i dischi non entrano nel pavimento
-    if (Number.isFinite(cav) && r.y < yT - 1) ist.misure.sottoTerra = true;
+    if (Number.isFinite(cav) && c.cavigliaStacco === 'copioneTronco') {
+      const q = compensaStacco(ist, cPosa, gin, cav, tr); gin = q.gin; tr = q.tr;
+    }
+    let r = equilibraStacco(ist, cPosa, gin, tr, cav); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
+    if (!Number.isFinite(cav) && r.y > yT + 1) { tr = troncoTerra(ist, cPosa, Math.round(gin * 2) / 2); r = equilibraStacco(ist, cPosa, gin, tr); ist.misure.sottoTerra = true; }      // i dischi non entrano nel pavimento
+    if (Number.isFinite(cav) && r.y > yT + 1) ist.misure.sottoTerra = true;
     ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { caviglia: r.cav, ginocchio: gin, tronco: tr };
     ist.misure.corr_info = Number.isFinite(cav) ? { somma: 0, attivi: [], saturi: [] } : { somma: 1, attivi: ['caviglia'], saturi: [] };
     Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: Number.isFinite(cav) && c.cavigliaStacco === 'copioneTronco' ? r.e : Number.isFinite(cav) ? undefined : r.e });
