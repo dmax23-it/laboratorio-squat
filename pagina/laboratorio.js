@@ -66,6 +66,7 @@
 
   // ----- segmenti -----
   const LOMB = ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
+  const CERVN = ['Atlas', 'Axis', 'Third cervical vertebra', 'Fourth cervical vertebra', 'Fifth cervical vertebra', 'Sixth cervical vertebra', 'Seventh cervical vertebra'];
   const DITA = ['thumb', 'index finger', 'middle finger', 'ring finger', 'little finger'], ORDN = ['first', 'second', 'third', 'fourth', 'fifth'];
   // segmenti delle dita: dito<i><j>_ con i = 0 pollice … 4 mignolo, j = 0, 1, 2 dal più prossimale (pollice: 1º metacarpo, falange prossimale, distale)
   const DSEG = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) DSEG.push(`dito${i}${j}_`);
@@ -90,7 +91,9 @@
     if (n.includes('hip bone') || n === 'sacrum' || n.includes('coccy')) return 'bacino';
     const l = LOMB.findIndex(w => o.en === w + ' lumbar vertebra');
     if (l >= 0) return 'L' + (l + 1);
-    return 'tronco';
+    const k = CERVN.indexOf(o.en); if (k >= 0) return 'C' + (k + 1);
+    if (/thoracic vertebra| rib$|sternum|manubrium|xiphoid|costal cartilage/.test(n)) return 'tronco';
+    return 'testa';
   }
   const geo = [], bbox = {};
   for (const o of D.ossa) {
@@ -330,6 +333,14 @@
     ['tronco', cv[0].clone().multiplyScalar(1.5).sub(cv[1].clone().multiplyScalar(0.5))], // T12-L1
   ];
 
+  // collo: centro del corpo vertebrale ricavato dalla faccia anteriore, giunto a metà tra due corpi (come nella pagina dello stacco)
+  const corpo = (nome, prof) => { const P = []; for (const e of geo) if (e.o.en === nome) { const a = e.g.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - Mr.x) < 9) P.push([a.getY(i), a.getZ(i)]); }
+    const zM = Math.max(...P.map(q => q[1])), Y = P.filter(q => q[1] > zM - prof).map(q => q[0]); return new V3(Mr.x, (Math.min(...Y) + Math.max(...Y)) / 2, zM - prof / 2); };
+  const cCerv = CERVN.map(w => corpo(w, w === 'Atlas' ? 10 : 15)), medio = (a, b) => a.clone().add(b).multiplyScalar(0.5);
+  const GCERV = [['C7', medio(corpo('First thoracic vertebra', 26), cCerv[6])]]; for (let i = 5; i >= 0; i--) GCERV.push(['C' + (i + 1), medio(cCerv[i + 1], cCerv[i])]);
+  GCERV.push(['testa', cCerv[0].clone().add(new V3(0, 12, 0))]);
+  const COLLO_MAX = { m: 57, f: 64 };      // estensione attiva del collo: 57,2 ± 9,9° uomini, 63,8 ± 9,6° donne (Zárate-Tejero 2023)
+
   // ----- baricentro: punti di repere a riposo e masse dei segmenti (de Leva 1996, J Biomech 29:1223) -----
   const vertici = filtro => { const out = []; for (const e of geo) if (filtro(e)) { const a = e.g.attributes.position;
     for (let i = 0; i < a.count; i++) out.push(new V3(a.getX(i), a.getY(i), a.getZ(i))); } return out; };
@@ -377,7 +388,7 @@
   const SCAP = {
     high: { prot: -15, elev: -8, sPalmo: 8, polso: -35, gomito: [0.35, -1, -0.45], presa: 600, phi: 60 },
     low: { prot: -25, elev: -10, sPalmo: 30, polso: -35, gomito: [0.4, -0.75, -0.75], presa: 750, phi: 45 },     // polso piegato verso il dorso (indicazione di Lorenzo), sbarra nel palmo, gomiti dietro
-    front: { prot: 12, elev: 4, sPalmo: -20, polso: -60, dita: [1, 2, 3], gomito: [0.2, 0.35, 1], presa: 350, phi: 84 },     // front rack: sbarra sulle dita, polso esteso, gomiti alti
+    front: { prot: 23, elev: 0, sPalmo: -25, polso: -75, dita: [0, 1, 2, 3, 4], gomito: [0.2, 0.1, 1], presa: 580, phi: 88 },     // front rack (foto di Lorenzo): mani appena fuori dalle spalle, sbarra sulle dita, polso verso il dorso, omero quasi orizzontale
   };
   // sPalmo: dove appoggia la sbarra lungo la mano (vedi presaMano) (mm prossimali alle teste dei metacarpi; negativo = sulle dita)
 
@@ -387,7 +398,7 @@
   const TESS = { palmo: 16.6, dita: [[12.4, 9.4, 7.7], [10.7, 7.1, 11.7], [8.8, 6.3, 9.8], [10.2, 7.6, 11.7], [8.8, 6.3, 9.0]] };
   // escursioni attive (°): polso flessione 80 / estensione 70, deviazione radiale 20 / ulnare 30, prono-supinazione 80/80;
   // dita MCP 90, PIP 105, DIP 70; pollice CMC 15, MCP 50, IP 80 (valori clinici di riferimento AAOS)
-  const ROM = { polsoF: 80, polsoE: 70, rad: 20, uln: 30, pron: 80, sup: 80, dita: [[15, 50, 80], [90, 105, 70], [90, 105, 70], [90, 105, 70], [90, 105, 70]] };
+  const ROM = { polsoF: 80, polsoE: 70, polsoEP: { m: 84, f: 91 }, rad: 20, uln: 30, pron: 80, sup: 80, dita: [[15, 50, 80], [90, 105, 70], [90, 105, 70], [90, 105, 70], [90, 105, 70]] };
   const MANO = {};
   for (const s of ['dx', 'sx']) {
     const Lr = s === 'dx' ? 'right' : 'left';
@@ -504,7 +515,7 @@
   }
   // braccio: cinematica inversa spalla–gomito–polso, gomito sul cerchio delle soluzioni dalla parte di "hint"
   function ik(S, W, Lu, Lw, hint, psi = 0) {    // psi: rotazione del gomito attorno all'asse spalla–polso
-    const dmin = Math.sqrt(Lu * Lu + Lw * Lw - 2 * Lu * Lw * Math.cos(rad(20))), dmax = Lu + Lw - 0.5;   // gomito al massimo 160° (passivo); oltre 150° (attivo) costa
+    const dmin = Math.sqrt(Lu * Lu + Lw * Lw - 2 * Lu * Lw * Math.cos(rad(25))), dmax = Lu + Lw - 0.5;   // gomito al massimo 155° (passivo, Cejudo 2022); oltre 150° (attivo) costa
     const v = W.clone().sub(S), d0 = v.length(), d = clamp(d0, dmin, dmax), a = v.normalize();
     const x = (Lu * Lu - Lw * Lw + d * d) / (2 * d), r = Math.sqrt(Math.max(0, Lu * Lu - x * x));
     let n = hint.clone().addScaledVector(a, -hint.dot(a)); n = n.length() > 1e-6 ? n.normalize() : new V3(0, 0, 1);
@@ -563,7 +574,7 @@
       for (const s of arto ? ['dx', 'sx'] : [null]) {
         const pt = n => s ? (RP[n + '_' + s] || L[s][n] || C[n + '_' + s]) : RP[n];
         const P = pt(a).clone().lerp(pt(b), k);
-        const seg = !s ? (nome === 'testa' || nome === 'tronco alto' ? 'tronco' : segTronco(P.y))
+        const seg = !s ? (nome === 'testa' ? 'testa' : nome === 'tronco alto' ? 'tronco' : segTronco(P.y))
           : nome === 'coscia' ? 'coscia_' + s : nome === 'gamba' ? 'gamba_' + s : nome === 'piede' ? 'piede_' + s : nome === 'braccio' ? 'braccio_' + s : nome === 'mano' ? 'mano_' + s : 'ulna_' + s;
         out.push({ nome, s, m, P, seg });
       }
@@ -804,10 +815,16 @@
     for (const tr of TM.addome.tratti) add(tr.seg, geoTubo(TM.addome, sc.add, tr.i0, Math.min(tr.i1 + 1, TM.addome.r.length - 1)));
   }
 
+  const DELT = { osso: 25, tessuti: 25 };       // mm sopra il centro della spalla con l'omero orizzontale: testa dell'omero e deltoide (misurati su osso e pelle BodyParts3D)
+  const spallaFront = (s, c) => {                    // centro della spalla nel front rack (omero a 90°), sistema del tronco a riposo: stessi passaggi di cingolo()
+    const g = L[s], st = SCAP.front, d = s === 'dx', el = st.elev + 0.05 * 90, prot = c.protFront ?? st.prot;
+    return g.S.clone().applyMatrix4(rotAttorno(UP, d ? prot : -prot, g.SC).multiply(rotAttorno(new V3(0, 0, 1), d ? -el : el, g.SC)).multiply(rotAttorno(g.nScap, 0.4 * 60, g.AC)));
+  };
   const BARRA = {
     high: (s, c) => { const y = RP.CERV.y - 20; return { P: new V3(RP['SPINA_' + s].x, y, appoggio(y, (c.sbarraMm || 29) / 2, (c.compTess ?? 20) / 100, true).z), seg: 'tronco' }; },
     low: (s, c) => { const y = RP['SPINA_' + s].y - 45; return { P: new V3(RP['SPINA_' + s].x, y, appoggio(y, (c.sbarraMm || 29) / 2, (c.compTess ?? 20) / 100, true).z), seg: 'scapola_' + s }; },
-    front: (s, c) => { const y = RP['CLAV_' + s].y; return { P: new V3(RP['CLAV_' + s].x, y, appoggio(y, (c.sbarraMm || 29) / 2, (c.compTess ?? 20) / 100, false).z), seg: 'clavicola_' + s }; },
+    // front rack: sopra i deltoidi anteriori (spalla già protratta ed elevata, omero circa orizzontale) e contro la base del collo
+    front: (s, c) => { const R = (c.sbarraMm || 29) / 2, comp = (c.compTess ?? 20) / 100, y = spallaFront(s, c).y + DELT.osso + DELT.tessuti * (1 - comp) + R; return { P: new V3(L[s].S.x, y, appoggio(y, R, 0, false).z), seg: 'tronco' }; },      // contro il collo si appoggia senza affondare
   };
   function baricentro(ist, c) {
     const SEG = ist.SEG, M = c.pesoKg;
@@ -833,23 +850,23 @@
   // ----- regole dei modelli -----
   // --- limiti articolari (gradi). att = attivo, pas = passivo / sotto carico. Fonti nelle note della pagina. ---
   const LIMITI = [
-    { k: 'dorsi', nome: 'Tibio-tarsica: dorsiflessione', att: 20, pas: 38, max: 70, mis: m => m.dx.dorsi, risolve: true },
-    { k: 'meso', nome: 'Mesopiede: dorsiflessione (arco che si abbassa)', att: 2, pas: 4, max: 10, mis: m => m.dx.meso, risolve: true },
+    { k: 'dorsi', nome: 'Tibio-tarsica: dorsiflessione', att: 12, pas: 38, max: 70, mis: m => m.dx.dorsi, risolve: true },
+    { k: 'meso', nome: 'Mesopiede: dorsiflessione (arco che si abbassa)', att: 5, pas: 5, max: 10, mis: m => m.dx.meso, risolve: true },
     { k: 'sup', nome: 'Sottoastragalica: supinazione', att: 20, pas: 25, max: 45, mis: m => -m.dx.sottoastragalica, risolve: true },
     { k: 'pro', nome: 'Sottoastragalica: pronazione', att: 8, pas: 12, max: 30, mis: m => m.dx.sottoastragalica, risolve: true },
     { k: 'lassita', nome: 'Ginocchio: rotazione passiva oltre l’accoppiata (±)', att: 0, pas: 15, max: 30, mis: m => Math.abs(m.dx.libera), risolve: true },
-    { k: 'ginFless', nome: 'Ginocchio: flessione', att: 140, pas: 155, max: 165, mis: m => m.dx.ginocchio },
-    { k: 'ancaFless', nome: 'Anca: flessione (femore sul bacino)', att: 120, pas: 130, max: 150, mis: m => m.dx.anca_bacino },
-    { k: 'ancaAbd', nome: 'Anca: abduzione', att: 25, pas: 33, max: 60, mis: m => m.dx.anca_abd },
-    { k: 'ancaER', nome: 'Anca: rotazione esterna', att: 35, pas: 44, max: 70, mis: m => m.dx.anca_er },
-    { k: 'ancaIR', nome: 'Anca: rotazione interna', att: 30, pas: 42, max: 60, mis: m => -m.dx.anca_er },
-    { k: 'lombare', nome: 'Colonna lombare: flessione (T12–S1)', att: 40, pas: 55, max: 80, mis: m => m.retroversione },
+    { k: 'ginFless', nome: 'Ginocchio: flessione', att: 141, pas: 155, max: 165, mis: m => m.dx.ginocchio },
+    { k: 'ancaFless', nome: 'Anca: flessione (femore sul bacino)', att: 121, pas: 130, max: 150, mis: m => m.dx.anca_bacino },
+    { k: 'ancaAbd', nome: 'Anca: abduzione', att: 41, pas: 41, max: 60, mis: m => m.dx.anca_abd },
+    { k: 'ancaER', nome: 'Anca: rotazione esterna', att: 44, pas: 44, max: 70, mis: m => m.dx.anca_er },
+    { k: 'ancaIR', nome: 'Anca: rotazione interna', att: 44, pas: 44, max: 60, mis: m => -m.dx.anca_er },
+    { k: 'lombare', nome: 'Colonna lombare: flessione (T12–S1)', att: 51, pas: 51, max: 80, mis: m => m.retroversione },
   ];
   const limite = (c, k) => c.limiti === 'attivi' ? LIMITI.find(l => l.k === k).att : c.limiti === 'passivi' ? LIMITI.find(l => l.k === k).pas
     : c.limiti === 'personalizzati' ? c['lim_' + k] : null;
   const LIM0 = Object.fromEntries(LIMITI.map(l => ['lim_' + l.k, l.pas]));
 
-  const BAR0 = { molli: 'no', percCosce: 50, percAddome: 50, tessuti: 'blocca', compMolli: 50, volumi: 'no', sesso: 'm', pesoKg: 80, bilanciere: 'nessuno', caricoKg: 100, presa: 0, sbarraMm: 29, compTess: 20, equilibrio: 'libero', puntoPiede: 45, wBacino: 30, wTronco: 60, wCaviglia: 10, wBraccia: 0 };
+  const BAR0 = { testa: 60, protFront: 23, molli: 'no', percCosce: 50, percAddome: 50, tessuti: 'blocca', compMolli: 50, volumi: 'no', sesso: 'm', pesoKg: 80, bilanciere: 'nessuno', caricoKg: 100, presa: 0, sbarraMm: 29, compTess: 20, equilibrio: 'libero', puntoPiede: 45, wBacino: 30, wTronco: 60, wCaviglia: 10, wBraccia: 0 };
   const PRESET = {
     'Rigido': { ...BAR0, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
     'Versione 4': { ...BAR0, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 1, rotazione: 0, astragalo: 'cupola', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
@@ -1144,6 +1161,10 @@
       SEG[nome].matrix.copy(Mv);
     }
     const Mtor = Mv;          // torace: stesso orientamento comandato, spostato dalla catena lombare
+    // testa: il collo si estende di una parte dell'inclinazione del torace, al massimo COLLO_MAX
+    const vT = new V3(0, 1, 0).transformDirection(Mtor), collo = clamp(deg(Math.atan2(vT.z, vT.y)) * (c.testa ?? 0) / 100, 0, COLLO_MAX[c.sesso] || COLLO_MAX.m);
+    { let Mc7 = Mtor; for (const [nome, cg] of GCERV) { Mc7 = Mc7.clone().multiply(rotAttorno(XAX, -collo / GCERV.length, cg)); SEG[nome].matrix.copy(Mc7); } }
+    misure.collo = collo;
     const giu = new V3(0, -1, 0).applyMatrix4(new M4().extractRotation(Mtor));
 
     // --- braccia e cingolo scapolare ---
@@ -1153,7 +1174,7 @@
     const stile = c.bilanciere !== 'nessuno' ? SCAP[c.bilanciere] : null;
     const cingolo = (s, phi) => {
       const g = L[s], dx = s === 'dx', ruot = 0.4 * Math.max(0, phi - 30);
-      const elev = stile ? stile.elev + 0.05 * phi : 0.1 * phi, prot = stile ? stile.prot : 0;
+      const elev = stile ? stile.elev + 0.05 * phi : 0.1 * phi, prot = c.bilanciere === 'front' ? c.protFront ?? stile.prot : stile ? stile.prot : 0;
       const Mc = Mtor.clone().multiply(rotAttorno(UP, dx ? prot : -prot, g.SC)).multiply(rotAttorno(new V3(0, 0, 1), dx ? -elev : elev, g.SC));
       const Ms = Mc.clone().multiply(rotAttorno(g.nScap, ruot, g.AC));
       SEG['clavicola_' + s].matrix.copy(Mc); SEG['scapola_' + s].matrix.copy(Ms);
@@ -1183,7 +1204,7 @@
       const R = (c.sbarraMm || 29) / 2, comp = (c.compTess ?? 20) / 100;
       ist._phi = ist._phi || { dx: stile.phi, sx: stile.phi };
       // la soluzione del fotogramma precedente vale solo con lo stesso bilanciere e la stessa presa (altrimenti ricerca completa)
-      const chiaveMani = [c.bilanciere, c.presa, c.sbarraMm, c.compTess].join('|');
+      const chiaveMani = [c.sesso, c.protFront, c.bilanciere, c.presa, c.sbarraMm, c.compTess].join('|');
       if (ist._thChiave !== chiaveMani) { ist._th = {}; ist._phi = { dx: stile.phi, sx: stile.phi }; ist._thChiave = chiaveMani; }
       for (let pass = 0; pass < (ist._rapido ? 1 : 2); pass++) {
         const cg = { dx: cingolo('dx', ist._phi.dx), sx: cingolo('sx', ist._phi.sx) };
@@ -1208,16 +1229,16 @@
           // nel front rack i gomiti stanno avanti e alti (omero circa orizzontale)
           const alto = E => { const d = E.clone().sub(S);
             const p = (x) => Math.max(0, x / 25) ** 2;
-            return 3 * (c.bilanciere === 'front' ? p(-d.y - 40) + p(d.y - 80) + p(150 - d.dot(avanti))      // gomiti alti e avanti
+            return 3 * (c.bilanciere === 'front' ? (Math.max(0, -d.y - 20) / 70) ** 2 + p(d.dot(su) - 110) + (Math.max(0, 240 - d.dot(avanti)) / 70) ** 2 + (Math.max(0, -10 - lat * d.x) / 40) ** 2      // gomiti alti e avanti, non davanti allo sterno
               : c.bilanciere === 'low' ? p(d.y) + p(d.dot(avanti) + 60) + p(30 - lat * d.x)                 // gomiti indietro, non sopra la spalla, fuori dalla spalla (non dietro la schiena)
               : p(d.y) + p(d.dot(avanti)) + p(30 - lat * d.x)); };
           // come si prende la sbarra: nel back squat il polso sta sotto la sbarra (dita verso l'alto che la avvolgono da dietro),
           // nel front rack la sbarra appoggia sulle dita con il palmo verso l'alto
           const verso = (uH, nP) => c.bilanciere === 'front'
-            ? pen(nP.y, 0.4) + pen(-uH.dot(avanti), 0.2)          // palmo in su, dita verso la spalla
+            ? pen((nP.dot(su) - nP.dot(avanti)) / Math.SQRT2, 0.5)          // palmo verso l'alto e verso la spalla, sbarra sulle dita
                         : pen(uH.dot(su), 0.4) + pen(nP.dot(avanti), 0.3);          // dita in su, palmo in avanti (mano dietro la sbarra)
           // ob: la sbarra può attraversare il palmo in diagonale (rotazione della mano attorno alla normale del palmo, nel back squat fino a ±35°)
-          const OB = c.bilanciere === 'front' ? 0 : rad(35);
+          const OB = rad(35);
           const prova = (th, psi, ob = 0) => {
             ob = clamp(ob, -OB, OB);
             const u = p1.clone().multiplyScalar(Math.cos(th)).addScaledVector(p2, Math.sin(th));
@@ -1235,11 +1256,11 @@
             let pron = -sgn * deg(Math.atan2(new V3().crossVectors(k.wfE, b).dot(f), k.wfE.dot(b))) - 90;   // + pronazione, − supinazione dalla neutra
             if (pron <= -180) pron += 360;
             const q = (v, pos, neg) => v > 0 ? v / pos : -v / neg;
-            const cF = q(polso, ROM.polsoF, ROM.polsoE), cD = q(dev, ROM.rad, ROM.uln), cP = q(pron, ROM.pron, ROM.sup);
-            const fuori = x => Math.max(0, x - 1) ** 2 * (c.bilanciere === 'front' ? 4 : 200);     // nel back squat le escursioni non si superano se c'è un'alternativa
+            const cF = q(polso, ROM.polsoF, c.bilanciere === 'front' ? (ROM.polsoEP[c.sesso] || ROM.polsoEP.m) : ROM.polsoE), cD = q(dev, ROM.rad, ROM.uln), cP = q(pron, ROM.pron, ROM.sup);
+            const fuori = x => Math.max(0, x - 1) ** 2 * (c.bilanciere === 'front' ? 3000 : 200);     // nel back squat le escursioni non si superano se c'è un'alternativa
             // comfort: posizione del polso scelta spontaneamente per la presa di forza (O'Driscoll 1992: ~35° estensione, ~7° ulnare);
             // fuori dalle escursioni la penalità cresce in fretta; il gomito preferisce la direzione tipica dello stile
-            const costo = ((polso - stile.polso) / (c.bilanciere !== 'front' && polso > stile.polso ? (c.bilanciere === 'low' ? 12 : 25) : 60)) ** 2 +   // nel back squat la flessione del polso sotto la sbarra si evita (foto di riferimento)
+            const costo = ((polso - stile.polso) / (polso > stile.polso ? (c.bilanciere === 'low' ? 12 : 25) : 60)) ** 2 +   // nel back squat la flessione del polso sotto la sbarra si evita (foto di riferimento)
                ((dev + 7) / 25) ** 2 + 0.5 * cP * cP + 0.3 * (deg(psi) / 90) ** 2 + alto(k.E) + verso(uH, nPal) + 2 * Math.max(0, (k.flex - 150) / 10) ** 2 + fuori(cF) + fuori(cD) + fuori(cP) + 0.3 * (deg(ob) / 35) ** 2 + (c.bilanciere !== 'front' ? (deg(Math.asin(clamp(Math.abs(f.dot(bm)), 0, 1))) / 20) ** 2 : 0) +   // back squat: avambracci quasi verticali visti da dietro (foto)
                (Math.abs(k.manca) > 0.5 ? 100 + Math.abs(k.manca) : 0);
             if (s === 'dx' && ist._dbgScan) ist._dbgScan.push([deg(th), deg(psi), costo, polso, dev, pron, k.manca, k.flex, k.E.z - P0.z, k.E.y - P0.y, verso(uH, nPal), alto(k.E), ...f.toArray(), ...uH.toArray(), ...nPal.toArray(), ...W.clone().sub(P0).toArray()]);
@@ -1251,9 +1272,9 @@
           let best = null;
           const prendi = r => { if (!best || r.costo < best.costo) best = r; };
           // orientamento della mano tipico dello stile (direzione delle dita): la ricerca resta entro ±45° da qui
-          const tDir = c.bilanciere === 'front' ? avanti.clone().negate()                                // palmo in su, dita orizzontali verso la spalla
+          const tDir = c.bilanciere === 'front' ? avanti.clone().negate().addScaledVector(su, -1).normalize()                                // palmo in su, dita orizzontali verso la spalla
             : su.clone();   // back squat: dita in su
-          const th0 = Math.atan2(tDir.dot(p2), tDir.dot(p1)), TH = rad(c.bilanciere === 'front' ? 25 : c.bilanciere === 'low' ? 60 : 40);
+          const th0 = Math.atan2(tDir.dot(p2), tDir.dot(p1)), TH = rad(c.bilanciere === 'front' ? 55 : c.bilanciere === 'low' ? 60 : 40);
           const thOk = th => th0 + clamp(Math.atan2(Math.sin(th - th0), Math.cos(th - th0)), -TH, TH);
           const passi = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
           const affina = r => { for (let passo = rad(6); passo > rad(0.25); passo /= 2) for (let it = 0; it < 8; it++) {
@@ -1495,7 +1516,7 @@
     if (c.equilibrio === 'vincolato' && somma > 0) {
       target = r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT);
       // sensibilità del baricentro ai compensi: riusate dal fotogramma precedente se la configurazione è la stessa
-      const chiave = JSON.stringify([W, c.bilanciere, c.caricoKg, c.pesoKg, c.sesso, c.presa, Math.sign(target - r.b.G.z)]);
+      const chiave = JSON.stringify([W, c.bilanciere, c.caricoKg, c.pesoKg, c.sesso, c.presa, c.testa, c.protFront, Math.sign(target - r.b.G.z)]);
       const dir = {}, r0 = r, riusa = !!(ist._eq && ist._eq.chiave === chiave) && !(ist.misure.tess && ist.misure.tess.rid.tronco > 0.5);   // col tronco fermato dai tessuti le sensibilità cambiano: si ricalcolano
       if (riusa) Object.assign(dir, ist._eq.dir);
       else for (const k of Object.keys(W)) {
@@ -1566,6 +1587,7 @@
     { k: 'caricoKg', min: 25, max: 400, step: 2.5, nome: 'Carico totale (bilanciere compreso)', fmt: v => v.toFixed(1).replace('.0', '') + ' kg', se: c => c.bilanciere !== 'nessuno' },
     { k: 'presa', min: 0, max: 1000, step: 10, nome: 'Presa: distanza tra gli indici (tacche a 81 cm; 0 = tipica dello stile)', fmt: (v, c) => v > 0 ? (v / 10).toFixed(0) + ' cm' : c && SCAP[c.bilanciere] ? `tipica, ${SCAP[c.bilanciere].presa / 10} cm` : 'tipica', se: c => c.bilanciere !== 'nessuno' },
     { k: 'sbarraMm', min: 25, max: 35, step: 0.5, nome: 'Diametro sbarra (IPF 28–29, squat bar 32)', fmt: v => v.toFixed(1) + ' mm', se: c => c.bilanciere !== 'nessuno' },
+    { k: 'protFront', min: 0, max: 30, step: 1, nome: 'Front: protrazione delle clavicole', fmt: gradi, se: c => c.bilanciere === 'front' },
     { k: 'compTess', min: 0, max: 60, step: 5, nome: 'Compressione dei tessuti sotto la sbarra (mani e spalle, stima)', fmt: v => v.toFixed(0) + '%', se: c => c.bilanciere !== 'nessuno' },
     { sez: 'Posizione dei piedi', id: 'piedi', ries: c => `${c.larghezza} mm · punte ${c.extrarot}°${c.tallone ? ' · tallone ' + c.tallone + ' mm' : ''}` },
     { k: 'larghezza', min: 150, max: 600, step: 5, nome: 'Larghezza talloni (centro–centro)', fmt: v => v.toFixed(0) + ' mm' },
@@ -1592,6 +1614,8 @@
     { k: 'retro', min: 0, max: 30, step: 1, nome: 'Retroversione massima del bacino', fmt: gradi },
     { k: 'retroInizio', min: 60, max: 140, step: 1, nome: 'Inizia a (flessione tronco–coscia)', fmt: gradi, se: c => c.retro > 0 },
     { k: 'retroPiena', min: 80, max: 160, step: 1, nome: 'Piena a', fmt: gradi, se: c => c.retro > 0 },
+    { sez: 'Testa', id: 'testa', ries: c => `rialzata ${c.testa ?? 0}%` },
+    { k: 'testa', min: 0, max: 100, step: 5, nome: 'Testa rialzata rispetto al tronco', fmt: v => v.toFixed(0) + '%' },
     { sez: 'Limiti articolari', id: 'limiti', ries: c => c.limiti },
     { k: 'limiti', scelte: [['nessuno', 'Nessun limite'], ['attivi', 'Limiti attivi (solo muscoli)'], ['passivi', 'Limiti passivi / sotto carico'], ['personalizzati', 'Personalizzati (cursori)']] },
     { k: 'adatta', scelte: [['anche', 'Caviglia al limite: le anche arretrano (talloni a terra)'], ['segnala', 'Solo segnalare (la posa del copione resta)']], se: c => c.limiti !== 'nessuno' && c.astragalo === 'inman' },
@@ -1781,17 +1805,17 @@
     }
     if (c.bilanciere !== 'nessuno' && dx.polso !== undefined) {
       const oltre = (v, pos, neg, nomePos, nomeNeg) => v > pos + 1 ? `${nomePos} ${f0(v)}° (massimo ${pos}°)` : v < -neg - 1 ? `${nomeNeg} ${f0(-v)}° (massimo ${neg}°)` : null;
-      const fuori = [oltre(dx.polso, ROM.polsoF, ROM.polsoE, 'polso in flessione', 'polso in estensione'), oltre(dx.deviazione, ROM.rad, ROM.uln, 'deviazione radiale', 'deviazione ulnare'),
+      const fuori = [oltre(dx.polso, ROM.polsoF, c.bilanciere === 'front' ? (ROM.polsoEP[c.sesso] || ROM.polsoEP.m) : ROM.polsoE, 'polso in flessione', 'polso in estensione'), oltre(dx.deviazione, ROM.rad, ROM.uln, 'deviazione radiale', 'deviazione ulnare'),
         oltre(dx.pronazione, ROM.pron, ROM.sup, 'pronazione', 'supinazione')].filter(Boolean);
       if (fuori.length) out.push(`Il polso esce dalle escursioni normali: ${fuori.join(', ')}. ` +
-        (c.bilanciere === 'front' ? `Nel front rack il modello non tiene ancora bene la posizione della mano sulla sbarra (in revisione): il valore del polso non è affidabile.`
+        (c.bilanciere === 'front' ? 'Nel front rack, con omero quasi orizzontale e dita sotto la sbarra, il polso è già vicino al limite passivo: riporta la presa intorno a 55-60 cm tra gli indici.'
           : `Con presa stretta e gomiti dietro, la sbarra resta troppo vicina alla spalla rispetto alla lunghezza dell'avambraccio (braccio ${f0(L.dx.Lu)} mm, avambraccio ${f0(L.dx.Lw)} mm) e il polso deve piegarsi. Allarga la presa: nel low bar, con questo scheletro, il polso resta piegato verso il dorso con gli indici da circa 60 cm in su.`));
       if (dx.ditaSenzaContatto > 0) out.push(`${dx.ditaSenzaContatto} dita su 4 non toccano la sbarra neanche a flessione massima: la sbarra è troppo sottile per questa mano o la compressione dei tessuti è troppo bassa.`);
     }
     if (c.bilanciere !== 'nessuno' && dx.presa !== undefined) {
       const soglia = 10;
-      if (dx.presa > soglia) out.push(`Le mani non arrivano alla sbarra: mancano ${f0(dx.presa)} mm. ` + (c.bilanciere === 'front' ? 'Nel front rack serve più flessione del gomito o del polso di quella del modello (gomito 150°): stringi la presa.' : 'La presa è troppo larga per la lunghezza delle braccia: stringila.'));
-      if (dx.presa < -10) out.push(`Presa troppo stretta: il gomito dovrebbe flettersi oltre 150° per portare la mano sulla sbarra (${f0(-dx.presa)} mm di troppo). Allarga la presa.`);
+      if (dx.presa > soglia) out.push(`Le mani non arrivano alla sbarra: mancano ${f0(dx.presa)} mm. ` + (c.bilanciere === 'front' ? 'Nel front rack serve più flessione del gomito o del polso di quella del modello (gomito 155°): stringi la presa.' : 'La presa è troppo larga per la lunghezza delle braccia: stringila.'));
+      if (dx.presa < -10) out.push(`Presa troppo stretta: il gomito dovrebbe flettersi oltre 155° per portare la mano sulla sbarra (${f0(-dx.presa)} mm di troppo). Allarga la presa.`);
     }
     return out;
   }
@@ -1922,14 +1946,14 @@
       ['Millington S et al. Cartilage thickness of the tibiotalar joint. 2007 (PubMed 16949841).', 'Spessore della cartilagine: 1,1 mm astragalo, 1,16 mm tibia.', 'Blocco osseo della dorsiflessione calcolato sulle mesh (~33°).', 'Alta (cadavere).'],
       ['Smith MD, Lee D, Russell T, Matthews M, MacDonald D, Vicenzino B. How much does the talocrural joint contribute to ankle dorsiflexion range of motion during the weight-bearing lunge test? JOSPT 2019;49(12):934-941 (PubMed 31337266).', 'A fine corsa del lunge il 91,8% del movimento è alla tibio-tarsica, l\'8,2% più in basso.', 'Limite passivo della tibio-tarsica a 38° e ripartizione col mesopiede.', 'Media-alta (20 soggetti, radiografie).'],
       ['Bennell K et al. Intra-rater and inter-rater reliability of a weight-bearing lunge measure of ankle dorsiflexion. Aust J Physiother 1998 (PubMed 11676731); validità della misura: J Sci Med Sport 2017 (PubMed 28108266).', 'Il weight-bearing lunge è una misura affidabile e valida della dorsiflessione in carico.', 'Confronto per la dorsiflessione massima (39-45° di inclinazione tibiale: valore di letteratura, fonte precisa da ritrovare).', 'Media.'],
-      ['Lundgren P et al. Invasive in vivo measurement of rear-, mid- and forefoot motion during walking. Gait Posture 2008; revisione J Foot Ankle Res 2009.', 'Movimento di talonavicolare e calcaneocuboidea nel cammino.', 'Ordine di grandezza dei limiti del mesopiede (2 / 4°, stime).', 'Bassa per lo squat: dati del cammino.'],
+      ['Lundgren P et al. Invasive in vivo measurement of rear-, mid- and forefoot motion during walking. Gait Posture 2008; revisione J Foot Ankle Res 2009.', 'Movimento di talonavicolare e calcaneocuboidea nel cammino.', 'Ordine di grandezza del movimento del mesopiede; il limite viene da Chimenti 2016.', 'Bassa per lo squat: dati del cammino.'],
       ['Beimers L, Tuijthof GJM et al. In-vivo range of motion of the subtalar joint using computed tomography. J Biomech 2008.', 'Arco eversione-inversione della sottoastragalica sotto carico esterno: 37,3±5,9°.', 'Limiti di supinazione e pronazione (la ripartizione 20-25 / 8-12 è a memoria).', 'Media.'],
       ['Tejero S et al. Hindfoot motion through helical axis image-based on dynamic CT scan using an original simulated weightbearing device. Foot Ankle Surg 2023;29(7):531-537.', 'Escursione della sottoastragalica in 40 caviglie: 31,5±9,1°.', 'Stessi limiti, come secondo valore.', 'Media.'],
     ]],
     ['Anca, bacino e colonna', [
-      ['Soucie JM et al. Range of motion measurements: reference values. Haemophilia 2011 (CDC).', 'Flessione attiva di ginocchio e anca per età e sesso.', 'Limiti attivi: ginocchio 137,7° M / 141,9° F, anca 130,4° M / 133,8° F.', 'Alta (campione grande).'],
-      ['Valori AAOS riportati in Sports Health (PMC8167346). Citazione non riverificata.', 'Escursioni passive dell\'anca da supino.', 'Limiti passivi: flessione 128°, abduzione 33°, rotazioni 42-44°.', 'Media: misure da supino, non in squat.'],
-      ['Galbusera F et al. Studio radiologico in flessione-estensione su 602 pazienti con mal di schiena. Eur Spine J 2021 (doi 10.1007/s00586-021-06729-z).', 'Escursione sagittale per livello lombare; mediana usata 6,6° per livello (valore non riverificato sull\'articolo).', 'Limite attivo della flessione lombare (~40° su 6 livelli); il passivo 55° è a memoria.', 'Media: pazienti, non atleti.'],
+      ['Soucie JM et al. Range of motion measurements: reference values. Haemophilia 2011 (CDC).', 'Escursioni passive di ginocchio e anca per età e sesso (fino al 10/12/2026 indicate qui per errore come attive).', 'Limite passivo della flessione d\'anca: 130,4° M / 133,8° F; ginocchio 137,7° M / 141,9° F.', 'Alta (campione grande).'],
+      ['Valori AAOS riportati in Sports Health (PMC8167346). Citazione non riverificata.', 'Escursioni passive dell\'anca da supino.', 'Confronto per i limiti passivi: flessione 128°, abduzione 33°, rotazioni 42-44°.', 'Media: misure da supino, non in squat.'],
+      ['Galbusera F et al. Studio radiologico in flessione-estensione su 602 pazienti con mal di schiena. Eur Spine J 2021 (doi 10.1007/s00586-021-06729-z).', 'Escursione sagittale per livello lombare; mediana usata 6,6° per livello (valore non riverificato sull\'articolo).', 'Confronto per la flessione lombare (~40° su 6 livelli); il limite usato viene da Consmüller 2012.', 'Media: pazienti, non atleti.'],
       ['Mata JD et al. Int J Exerc Sci 2021.', 'La retroversione del bacino inizia a ~110° di flessione d\'anca, uguale in squat, squat a talloni rialzati e flessione da supino.', 'Valori predefiniti della retroversione (da tarare).', 'Media-bassa: un solo studio.'],
       ['Straub RK, Powers CM. A biomechanical review of the squat exercise: implications for clinical practice. 2024 (PMC10987311).', 'Revisione della biomeccanica dello squat.', 'Contesto generale; nessun valore diretto.', 'Media.'],
     ]],
@@ -1944,6 +1968,15 @@
       ['Park et al. Effects of barbell position and squat depth on trunk and lower-extremity muscle activation during the back squat in healthy adult men. Medicina 2026;62(7):1339.', 'Attivazione muscolare high bar contro low bar a 50, 90 e 130° di ginocchio.', 'Solo contesto sulle differenze tra posizioni; nessun valore entra nel modello.', 'Bassa per il nostro uso: trovata solo tramite un riassunto, articolo originale non letto.'],
       ['O\'Driscoll SW et al. The relationship between wrist position, grasp size, and grip strength. J Hand Surg 1992.', 'Posizione spontanea del polso nella presa di forza: ~35° di estensione, ~7° ulnare.', 'Costo di comfort con cui si sceglie la posizione di polso e avambraccio.', 'Media.'],
       ['Valori clinici di riferimento AAOS per dita e pollice.', 'Escursioni normali delle articolazioni della mano e del polso.', 'Limiti di dita, pollice e polso e avvisi del polso.', 'Media.'],
+    ]],
+    ['Escursioni articolari e collo', [
+      ['Roaas A, Andersson GBJ. Normal range of motion of the hip, knee and ankle joints in male subjects, 30-40 years of age. Acta Orthop Scand 1982;53:205-208.', 'Escursioni passive di anca, ginocchio e caviglia (90-105 uomini) e confronto con i valori attivi di Boone e Azen.', 'Limiti attivi e passivi di anca, ginocchio e caviglia. Articolo letto per intero.', 'Alta per gli uomini; goniometro, letture a 5°.'],
+      ['Boone DC, Azen SP. Normal range of motion of joints in male subjects. J Bone Joint Surg Am 1979;61:756-759 (PubMed 457719).', 'Escursioni attive in uomini sani.', 'Limiti attivi di anca, ginocchio e caviglia.', 'Media: valori letti nella tabella di Roaas 1982, non nell\'originale.'],
+      ['Cejudo A et al. Predicting the clean movement technique in Crossfit athletes using an optimal upper-limb range of motion. Int J Environ Res Public Health 2022 (PMC9564783).', 'Escursioni passive di gomito e polso in 20 atleti; chi riceve bene la girata ha 92,9 ± 4,7° di estensione del polso.', 'Limite del polso nel front rack (84° uomini, 91° donne) e del gomito (155°).', 'Media: campione piccolo, polso misurato a gomito esteso.'],
+      ['Peeters I et al. Kinematic analysis of scapulothoracic movements in the shoulder girdle: a whole cadaver study. JSES Int 2023 (PMC9937811).', 'Clavicola: 10 ± 2° verso la protrazione e 9 ± 2° verso la retrazione dalla posizione di riposo.', 'Confronto per la protrazione delle clavicole nel front: il modello usa 23°, tarati sulle foto di riferimento.', 'Bassa per il front rack: cadavere, braccio lungo il fianco.'],
+      ['Zárate-Tejero CA et al. Association between age, sex and cervical spine sagittal plane motion. Life 2023;13:461 (PMC9967952).', 'Estensione attiva del collo in 122 sani: 57,2 ± 9,9° uomini, 63,8 ± 9,6° donne.', 'Estensione massima del collo.', 'Alta.'],
+      ['Consmüller T et al. Comparative evaluation of a novel measurement tool to assess lumbar spine posture and range of motion. Eur Spine J 2012 (PMC3481097).', 'Flessione lombare massima dalla stazione eretta: 50,8 ± 10,9°.', 'Limite di flessione lombare.', 'Media: misura sulla pelle, letto l\'abstract.'],
+      ['Chimenti RL et al. Forefoot and rearfoot contributions to the lunge position. Clin Biomech 2016;36:40-45 (PubMed 27209257).', 'Nell\'affondo il piede a segmento unico dà 5° di dorsiflessione in più del solo retropiede.', 'Limite del mesopiede.', 'Media: 32 persone, metà con tendinopatia; letto l\'abstract.'],
     ]],
     ['Tessuti molli (in sviluppo)', [
       ['ANSUR II, US Army Anthropometric Survey 2012, dati pubblici (openlab.psu.edu/ansur2): 4.082 uomini, 1.986 donne.', 'Circonferenze di coscia, polpaccio e vita e profondità della vita per peso, statura e sesso.', 'Regressioni log-log che allargano i tubi dei tessuti molli; percentili di cosce e addome.', 'Alta come dati; sono militari: oltre ~124 kg (uomini) è un\'estrapolazione; non distingue muscolo e grasso.'],
@@ -1965,9 +1998,9 @@
     <b>Da dove vengono le regole.</b> Ginocchio: asse di flessione = asse geometrico dei condili posteriori (centri delle sfere adattate, raggi ~18 mm). Varo-valgo “libero”: il ginocchio si inclina sul piano frontale finché compartimento mediale e laterale sono entrambi a 5 mm. Rotula: tendine = lunghezza della rotula (Insall-Salvati 1,0; il dataset ha 0,56). La rotula scorre anche di lato: a ogni angolo si sposta lungo l'asse dei condili fin dove scende più a fondo nella troclea / gola intercondilica (entra tra 0 e 30°; risultato: ~8 mm in dentro in flessione profonda). Tabelle di contatto calcolate sulle mesh (spazio femore–tibia 5 mm, rotula–femore 5 mm, tendine rotuleo a lunghezza costante) per ogni combinazione di rollback e rotazione, qui interpolate. Rotazione “100%”: circa 20° di rotazione interna della tibia a 120° con perno sul piatto mediale (Johal 2005, J Biomech 38:269); comprende lo screw-home nei primi 20° (stima: circa 10°). Rollback 100%: 12 mm medi a 120° più 9 mm fino a 150°. Rotula: 70% della flessione del ginocchio, scorre solo nel piano sagittale: se una combinazione di rollback e rotazione allontana troppo la tuberosità tibiale, la riga “Tendine rotuleo: allungamento richiesto” lo segnala (sopra 2 mm la combinazione non è compatibile con un tendine inestensibile).<br><br>
     Caviglia: tibio-tarsica a cerniera sull'asse dei malleoli (Sheehan 2010), 2,3 mm per la cartilagine. Sottoastragalica “Inman”: 1 grado di libertà, asse inclinato ~42° e deviato ~23° in dentro (valori medi, in vivo molto variabili); la parte di rotazione tibia–piede che l'asse non riesce a spiegare entro il range della sottoastragalica (supinazione/pronazione massime regolabili, valori indicativi) la prende il ginocchio come rotazione assiale libera (entro il limite scelto: a ginocchio flesso la rotazione passiva è di decine di gradi); quello che resta è mostrato come “non assorbita”. <b>Catena chiusa:</b> con la sottoastragalica di Inman la gamba si risolve come catena chiusa piede → sottoastragalica → tibio-tarsica → tibia (vincolata al mortaio) → ginocchio (tabelle + lassità assiale) → femore → anca: incognite dorsiflessione, sottoastragalica, flessione e lassità, condizione “testa del femore nel centro dell'anca”. Con “ginocchio guidato sulla punta” si cerca anche la direzione voluta del ginocchio, ma in fondo allo squat la tibia è quasi parallela all'asse della sottoastragalica, che allora la fa solo ruotare su se stessa: la direzione del ginocchio la decide l'asse dei malleoli (con queste ossa 6–10° dentro la linea del 2º dito). Si dà la precedenza all'anca centrata.<br><br>
     Bacino: la retroversione ruota il bacino attorno all'asse delle anche e si scarica in parti uguali sui 6 livelli lombari (T12–S1); il torace mantiene l'inclinazione comandata. Valori di letteratura scarsi (compenso che inizia intorno a 110° di flessione d'anca: Mata 2021, Int J Exerc Sci): da tarare.<br><br>
-    <b>Limiti articolari</b> (attivo / passivo, gradi; dove non c'è fonte il valore è a memoria e va verificato): dorsiflessione tibio-tarsica 20 / 38: attiva a catena aperta ~20° (a memoria); passiva = blocco osseo calcolato dalle mesh: cartilagine di 1,1 mm sull'astragalo e 1,16 mm sulla tibia (Millington 2007, cadavere, PubMed 16949841), quindi 2,3 mm sulla cupola e nessuna sul collo dell'astragalo, che non è articolare; il bordo anteriore della tibia tocca il collo a ~33° nelle mesh; il limite è messo a 38°, media della letteratura per la sola tibio-tarsica (91,8% di 39–45°), accettando ~4 mm di compenetrazione in fondo. In letteratura il weight-bearing lunge dà 39–45° di inclinazione tibiale (Bennell 1998, PubMed 11676731; validità della misura: J Sci Med Sport 2017, PubMed 28108266), di cui il 91,8% alla tibio-tarsica (Smith MD et al. 2019, JOSPT, PubMed 31337266): il blocco a 30° di queste mesh è quindi più basso del reale, probabilmente per la cerniera rigida. Mesopiede 2 / 4: il retropiede (calcagno + astragalo) ruota sull'appoggio del tallone, l'arco si abbassa; contribuisce l'8,2% del totale (Smith et al. 2019), cioè ~9% della tibio-tarsica; in cammino talonavicolare ~7–8° e calcaneocuboidea ~2–8° sagittali (Lundgren 2008; revisione J Foot Ankle Res 2009); i limiti 2 / 4 sono stime. Cartilagine/spazi: ginocchio 5 mm (spazio radiografico in carico 4,8–5,7 mm, PMC2542509; MRI: femore 2,34 mm + tibia ~1,6 mm), anca 3,8 mm medi tra testa e acetabolo nelle mesh (letteratura 1,3–3,0 + 0,8–2,3 mm), femoro-rotulea 5 mm (dati scarsi: troclea 3,6–4,4 mm in giovani). sottoastragalica: arco totale eversione–inversione 37,3±5,9° sotto carico (Beimers 2008, TC) e 31,5±9,1° (TC dinamica con carico simulato, Tejero 2023, Foot Ankle Surg); la ripartizione supinazione 20–25 / pronazione 8–12 è a memoria; rotazione assiale passiva del ginocchio a 90°: 4,0±2,0° con 2,5 Nm (PLoS One 2016, PMC4965218), 17,5–20° con 4 Nm (Lorenz 2015, misura robotica in vivo, PMC4669663): uso 15° come passivo, 0 come attivo; flessione del ginocchio: attiva 137,7° M / 141,9° F a 20–44 anni (Soucie 2011, CDC), passiva ~152–156° in accosciata e inginocchiamento, con contatto coscia–polpaccio da ~130° (PubMed 17512647); anca (passivi, supino, AAOS riportati in Sports Health, PMC8167346): flessione 128,4±6,7°, abduzione 33,0±4,8°, rotazione interna 42,1±9,6°, esterna 43,9±8,4°; Soucie 2011: flessione 130,4° M / 133,8° F; i valori attivi dell'anca sono a memoria; colonna lombare: per livello mediana 6,6° (studio radiologico, 602 pazienti, Galbusera 2021, Eur Spine J) → ~40° su 6 livelli; 55° passivo a memoria. I limiti di caviglia, sottoastragalica e lassità del ginocchio entrano nel calcolo; gli altri sono solo segnalati (la posa li prende dal copione). Abduzione e rotazione dell'anca: angoli di Euler del femore nel bacino rispetto alla stazione eretta del dataset (con la stance larga partono già diversi da zero).<br><br>
-    <b>Baricentro</b>: masse e posizione del baricentro di ogni segmento da de Leva 1996 (J Biomech 29:1223, tabelle uomo/donna, file BMClab/BMC), tronco diviso in tre parti (C7–xifoide, xifoide–ombelico, ombelico–centro anche), testa vertice–C7. L'ombelico non è sullo scheletro: stimato all'altezza del disco L3-L4, 20 mm davanti alla linea xifoide–sinfisi. In piedi il baricentro risulta al 55% della statura (uomo) e 55% (donna). Il campione di de Leva/Zatsiorsky sono giovani studenti di educazione fisica, non powerlifter. Squat lento: il punto di pressione sul piede coincide con la proiezione del baricentro (equilibrio statico); l'inerzia non è considerata. Carico sull'avampiede: leva semplice tra tallone e teste metatarsali (stima). <b>Bilanciere</b>: high bar sul trapezio subito sotto C7 (centro della sbarra 20 mm sotto e 35 mm dietro l'apice della spinosa), low bar sotto la spina della scapola sul deltoide posteriore (45 mm sotto il punto più posteriore della spina, 30 mm dietro; ~5 cm più in basso dell'high bar), front sui deltoidi anteriori all'altezza media della clavicola: i repere sono quelli descritti in letteratura (Glassbrook 2017, JSCR; Medicina 2026). L'altezza viene dai repere ossei, la profondità no: la sbarra si posa sulla pelle del dataset (BodyParts3D FJ2810, metà destra, fascia di ±24 cm) e affonda della percentuale scelta dello spessore dei tessuti sotto il contatto; la pelle è quella in piedi a braccia lungo i fianchi (non tiene conto di trapezi e deltoidi contratti né delle scapole addotte). Bilanciere e dischi secondo l'IPF Technical Rulebook 2026 (2.3–2.4): lunghezza 2,2 m, 1,31–1,32 m tra i collari, impugnatura 28–29 mm, manicotti 50–52 mm, bilanciere + collari 25 kg, tacche a 81 cm, dischi Ø ≤ 45 cm, ≥ 20 kg spessi ≤ 6 cm, ≤ 15 kg ≤ 3 cm, più pesanti all'interno; colori 25 rosso, 20 blu, 15 giallo; 25/20/15 kg Ø 45 cm, spessi 27/20/19 mm (Eleiko IPF); 10 kg Ø 325 mm verde, 5 kg Ø 228 mm bianco, 2,5 kg Ø 190 mm nero, 1,25 kg Ø 160 mm cromo (diametri XMARK e Strength Shop, colori Eleiko); collari e larghezza delle tacche stimati. Le braccia seguono il copione e restano tese: non impugnano il bilanciere (nel back squat spostano il baricentro di ~1 cm in avanti). <b>Equilibrio vincolato</b>: la correzione per portare il baricentro sul punto scelto si divide tra bacino, tronco, caviglia e braccia nelle proporzioni scelte; un compenso bloccato da un limite (es. caviglia a fine corsa) cede la sua quota agli altri.<br><br>
-    <b>Braccia e presa</b>: la larghezza della presa è la distanza tra gli indici sulla sbarra (tacche a 81 cm); predefinita 75 cm nel low bar e 60 cm nell'high bar (scelte nostre, regolabili). Gomito: asse di flessione per i centri di troclea e capitello, misurati sull'osso. L'ulna segue solo la flessione; il radio ruota attorno all'asse testa del radio – testa dell'ulna e porta con sé la mano. Nel low bar il polso si piega verso il dorso; con presa stretta non ci riesce e si raddrizza o si flette. <b>Front rack ancora da correggere</b>: il polso risulta flesso invece che esteso.<br><br>
+    <b>Limiti articolari</b> (attivo / passivo, gradi; attivi da Boone e Azen 1979, uomini 20-54 anni, riportati in Roaas e Andersson 1982): dorsiflessione tibio-tarsica 12 / 38: attiva 12,2 ± 4,1° senza carico; passiva = blocco osseo calcolato dalle mesh: cartilagine di 1,1 mm sull'astragalo e 1,16 mm sulla tibia (Millington 2007, cadavere, PubMed 16949841), quindi 2,3 mm sulla cupola e nessuna sul collo dell'astragalo, che non è articolare; il bordo anteriore della tibia tocca il collo a ~33° nelle mesh; il limite è messo a 38°, media della letteratura per la sola tibio-tarsica (91,8% di 39–45°), accettando ~4 mm di compenetrazione in fondo. In letteratura il weight-bearing lunge dà 39–45° di inclinazione tibiale (Bennell 1998, PubMed 11676731; validità della misura: J Sci Med Sport 2017, PubMed 28108266), di cui il 91,8% alla tibio-tarsica (Smith MD et al. 2019, JOSPT, PubMed 31337266): il blocco a 30° di queste mesh è quindi più basso del reale, probabilmente per la cerniera rigida. Mesopiede 5 / 5: il retropiede (calcagno + astragalo) ruota sull'appoggio del tallone, l'arco si abbassa; contribuisce l'8,2% del totale (Smith et al. 2019), cioè ~9% della tibio-tarsica; in cammino talonavicolare ~7–8° e calcaneocuboidea ~2–8° sagittali (Lundgren 2008; revisione J Foot Ankle Res 2009); limite 5°: differenza tra piede a segmento unico e a più segmenti nell'affondo (Chimenti 2016, PubMed 27209257); lo stesso valore vale per attivo e passivo perché l'arco cede sotto carico. Cartilagine/spazi: ginocchio 5 mm (spazio radiografico in carico 4,8–5,7 mm, PMC2542509; MRI: femore 2,34 mm + tibia ~1,6 mm), anca 3,8 mm medi tra testa e acetabolo nelle mesh (letteratura 1,3–3,0 + 0,8–2,3 mm), femoro-rotulea 5 mm (dati scarsi: troclea 3,6–4,4 mm in giovani). sottoastragalica: arco totale eversione–inversione 37,3±5,9° sotto carico (Beimers 2008, TC) e 31,5±9,1° (TC dinamica con carico simulato, Tejero 2023, Foot Ankle Surg); <b>senza fonte</b> la ripartizione supinazione 20–25 / pronazione 8–12 (la fonte dà solo l'arco totale); rotazione assiale passiva del ginocchio a 90°: 4,0±2,0° con 2,5 Nm (PLoS One 2016, PMC4965218), 17,5–20° con 4 Nm (Lorenz 2015, misura robotica in vivo, PMC4669663): uso 15° come passivo, 0 come attivo; flessione del ginocchio: attiva 141 ± 5,3°; passiva supina 143,8 ± 6,4° (Roaas 1982) e 137,7° M / 141,9° F a 20–44 anni (Soucie 2011), passiva sotto carico ~152–156° in accosciata e inginocchiamento, con contatto coscia–polpaccio da ~130° (PubMed 17512647); anca (passivi, supino, AAOS riportati in Sports Health, PMC8167346): flessione 128,4±6,7°, abduzione 33,0±4,8°, rotazione interna 42,1±9,6°, esterna 43,9±8,4°; Soucie 2011, passiva: flessione 130,4° M / 133,8° F; attivi: flessione 121,3 ± 6,4°, abduzione 40,5 ± 6,0°, rotazione interna 44,4 ± 4,3° ed esterna 44,2 ± 4,8° da seduti; in Roaas l'abduzione passiva è 38,8 ± 7,0°. Dove la media passiva di uno studio è più bassa dell'attiva di un altro, il limite usa la più alta; colonna lombare: per livello mediana 6,6° (studio radiologico, 602 pazienti, Galbusera 2021, Eur Spine J) → ~40° su 6 livelli; flessione massima attiva dalla stazione eretta 50,8 ± 10,9° (Consmüller 2012, PMC3481097), usata come limite unico: un valore passivo non è stato trovato. I limiti di caviglia, sottoastragalica e lassità del ginocchio entrano nel calcolo; gli altri sono solo segnalati (la posa li prende dal copione). Abduzione e rotazione dell'anca: angoli di Euler del femore nel bacino rispetto alla stazione eretta del dataset (con la stance larga partono già diversi da zero).<br><br>
+    <b>Baricentro</b>: masse e posizione del baricentro di ogni segmento da de Leva 1996 (J Biomech 29:1223, tabelle uomo/donna, file BMClab/BMC), tronco diviso in tre parti (C7–xifoide, xifoide–ombelico, ombelico–centro anche), testa vertice–C7. L'ombelico non è sullo scheletro: stimato all'altezza del disco L3-L4, 20 mm davanti alla linea xifoide–sinfisi. In piedi il baricentro risulta al 55% della statura (uomo) e 55% (donna). Il campione di de Leva/Zatsiorsky sono giovani studenti di educazione fisica, non powerlifter. Squat lento: il punto di pressione sul piede coincide con la proiezione del baricentro (equilibrio statico); l'inerzia non è considerata. Carico sull'avampiede: leva semplice tra tallone e teste metatarsali (stima). <b>Bilanciere</b>: high bar sul trapezio subito sotto C7 (centro della sbarra 20 mm sotto e 35 mm dietro l'apice della spinosa), low bar sotto la spina della scapola sul deltoide posteriore (45 mm sotto il punto più posteriore della spina, 30 mm dietro; ~5 cm più in basso dell'high bar), front sopra i deltoidi anteriori, contro la base del collo: i repere sono quelli descritti in letteratura (Glassbrook 2017, JSCR; Medicina 2026). L'altezza viene dai repere ossei, la profondità no: la sbarra si posa sulla pelle del dataset (BodyParts3D FJ2810, metà destra, fascia di ±24 cm) e affonda della percentuale scelta dello spessore dei tessuti sotto il contatto; la pelle è quella in piedi a braccia lungo i fianchi (non tiene conto di trapezi e deltoidi contratti né delle scapole addotte). Bilanciere e dischi secondo l'IPF Technical Rulebook 2026 (2.3–2.4): lunghezza 2,2 m, 1,31–1,32 m tra i collari, impugnatura 28–29 mm, manicotti 50–52 mm, bilanciere + collari 25 kg, tacche a 81 cm, dischi Ø ≤ 45 cm, ≥ 20 kg spessi ≤ 6 cm, ≤ 15 kg ≤ 3 cm, più pesanti all'interno; colori 25 rosso, 20 blu, 15 giallo; 25/20/15 kg Ø 45 cm, spessi 27/20/19 mm (Eleiko IPF); 10 kg Ø 325 mm verde, 5 kg Ø 228 mm bianco, 2,5 kg Ø 190 mm nero, 1,25 kg Ø 160 mm cromo (diametri XMARK e Strength Shop, colori Eleiko); collari e larghezza delle tacche stimati. Le braccia seguono il copione e restano tese: non impugnano il bilanciere (nel back squat spostano il baricentro di ~1 cm in avanti). <b>Equilibrio vincolato</b>: la correzione per portare il baricentro sul punto scelto si divide tra bacino, tronco, caviglia e braccia nelle proporzioni scelte; un compenso bloccato da un limite (es. caviglia a fine corsa) cede la sua quota agli altri.<br><br>
+    <b>Braccia e presa</b>: la larghezza della presa è la distanza tra gli indici sulla sbarra (tacche a 81 cm); predefinita 75 cm nel low bar, 60 cm nell'high bar e 58 cm nel front (scelte nostre, regolabili). Gomito: asse di flessione per i centri di troclea e capitello, misurati sull'osso. L'ulna segue solo la flessione; il radio ruota attorno all'asse testa del radio – testa dell'ulna e porta con sé la mano. Nel low bar il polso si piega verso il dorso; con presa stretta non ci riesce e si raddrizza o si flette. <b>Front rack</b>: la sbarra sta sopra i deltoidi anteriori e contro la base del collo (spessori misurati su ossa e pelle BodyParts3D), tenuta dalle dita con il pollice dallo stesso lato, con l'omero quasi orizzontale in piedi; in buca i gomiti restano alti finché polso e gomito lo permettono. Protrazione delle clavicole regolabile: parte da 23°, valore <b>tarato sulle foto di riferimento</b> della presa, non un limite articolare da letteratura. L'unica misura trovata della protrazione massima dal riposo è 10 ± 2° (cadavere, braccio lungo il fianco: Peeters 2023); con le braccia sollevate in avanti non è stata trovata una misura. Con 23° l'angolo inferiore della scapola resta staccato dalle coste di 4-5 cm (limite noto). Estensione del polso nel front: limite passivo 84° uomini, 91° donne (84,3 ± 7,6 e 91,4 ± 5,7°, 20 atleti CrossFit, gomito esteso: Cejudo 2022). Gomito al massimo 155° (155,3 ± 8,3°, passivo, stesso studio). <b>Testa</b>: il collo recupera la parte scelta dell'inclinazione del torace, divisa in parti uguali su 8 livelli, fino all'estensione attiva media (57° uomini, 64° donne: Zárate-Tejero 2023).<br><br>
     <b>Tessuti molli (in sviluppo, si accendono in Regole → Corpo e tessuti molli)</b>: <b>limite attuale</b>: sono solo ingombro geometrico. Tubi rigidi; oltre la compressione scelta c'è uno stop secco (il ginocchio non si flette oltre, il tronco smette di inclinarsi). Non calcolano forze di contatto, resistenza elastica, lo scarico del momento sul ginocchio né il rimbalzo in risalita, e non si deformano. Stiamo sviluppando la versione con resistenza elastica: forza in funzione della compenetrazione, tarata sulla curva forza–flessione di Zelle 2007. Coscia, gamba e addome sono "tubi" ricavati dalla pelle del dataset (BodyParts3D FJ2810): sezioni perpendicolari all'osso con il raggio della pelle in 24 direzioni. Le circonferenze della pelle del dataset (coscia 62 cm, polpaccio 41, vita 87) corrispondono a un uomo di ~80 kg secondo ANSUR II. Le circonferenze per peso, statura, sesso e percentile vengono dalle regressioni log-log su ANSUR II (US Army 2012, 4.082 uomini e 1.986 donne, dati pubblici, openlab.psu.edu/ansur2; R² 0,71–0,86); i tubi si allargano in proporzione (l'addome con circonferenza vita ai lati e profondità vita davanti). Contatto = compenetrazione tra i tubi; compressione = compenetrazione divisa per lo spessore dei tessuti dei due lati (raggio meno 15 mm di osso). Taratura sull'uomo mediano di 80 kg: contatto coscia–polpaccio da ~123° e blocco a ~149° con compressione massima 50%; confronto: Zelle 2007 (Clin Biomech, PubMed 17512647: nessun contatto sotto 130°, flessione massima in squat 151,8°, forza 34% del peso per gamba); in un altro studio l'inizio nei maschi è a ~121° (J Biomech 2017). Per ottenerlo si escludono gli ultimi 10 cm di coscia e i primi 8 cm di gamba vicino al ginocchio, e i 16 cm prossimali di coscia e gli ultimi 10 cm di addome vicino all'inguine (lì la pelle si piega con l'articolazione): scelte di taratura. Il contatto addome–coscia non ha dati per lo squat (Singh 2013, J Appl Biomech, PubMed 23183157: obesi seduti, forza ~10% del peso): è una stima geometrica tarata solo perché l'uomo mediano di 80 kg non tocchi prima di ~120° di anca. Con "fermano": oltre il blocco il ginocchio si flette meno e il tronco si raddrizza (l'addome segue i segmenti lombari: si cerca l'inclinazione più alta con compressione entro il massimo); se poi il baricentro non arriva al punto scelto, compare l'avviso dell'equilibrio. I volumi visibili non si schiacciano: dove si toccano si vedono compenetrati (con compressione 50% anche 5-9 cm in un addome grande). ANSUR II sono militari: oltre ~124 kg (uomini) è un'estrapolazione; non distingue muscolo e grasso, per questo ci sono i percentili di cosce e addome.<br><br>
     Limiti: le mesh non hanno cartilagini né menischi (spazi lasciati vuoti); spalla con ritmo scapolo-omerale fisso.<br><br>
     BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.<br>Laboratorio squat v0 di Lorenzo Di Maio (@dmax23), codice MIT: github.com/dmax23-it/laboratorio-squat. Se lo usi per video o reel, citami: mi fa piacere.`;
@@ -1976,7 +2009,7 @@
     centro: D.centro, R0, cfg, PRESET, chiavi: () => chiavi, vista, vistaSu, vistaVideo, vaiA, inPlay,
     modo: scegliModo, preset: (k, n) => { Object.assign(cfg[k], PRESET[n], { preset: n }); disegnaRegole(); rifai(); },
     imposta: (k, o) => { Object.assign(cfg[k], o, { preset: null }); disegnaRegole(); rifai(); },
-    get misure() { return IST.A.misure; }, escl: o => { Object.assign(ESCL, o); IST.A._limT = null; rifai(); }, barra0: (k, c = {}) => ['dx', 'sx'].map(s => BARRA[k](s, c).P.toArray()), centro: () => D.centro, mano0: () => ({ polso0: MANO.dx.polso0, dev0: MANO.dx.dev0, ang: MANO.dx.dita.map(d => d.riposo) }), scan: () => { IST.A._dbgScan = []; IST.A._th = {}; rifai(); const r = IST.A._dbgScan; IST.A._dbgScan = null; return r; }, posti: () => Object.fromEntries(Object.entries(IST.A.posti).map(([k, v]) => [k, v.toArray()])), misureB: () => IST.B.misure,
+    get misure() { return IST.A.misure; }, scap: SCAP, escl: o => { Object.assign(ESCL, o); IST.A._limT = null; rifai(); }, barra0: (k, c = {}) => ['dx', 'sx'].map(s => BARRA[k](s, c).P.toArray()), centro: () => D.centro, mano0: () => ({ polso0: MANO.dx.polso0, dev0: MANO.dx.dev0, ang: MANO.dx.dita.map(d => d.riposo) }), scan: () => { IST.A._dbgScan = []; IST.A._th = {}; rifai(); const r = IST.A._dbgScan; IST.A._dbgScan = null; return r; }, posti: () => Object.fromEntries(Object.entries(IST.A.posti).map(([k, v]) => [k, v.toArray()])), misureB: () => IST.B.misure,
     segmenti: () => Object.fromEntries(Object.entries(IST.A.SEG).map(([k, g]) => [k, g.children.map(m => m.userData.f)])),
     matrici: (k = 'A') => Object.fromEntries(Object.entries(IST[k].SEG).map(([n, g]) => [n, g.matrix.elements.slice()])),
   };
