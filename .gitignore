@@ -23,3 +23,5 @@ script/costruisci_ginocchio.py
 script/screenshot_controllo.py
 script/screenshot_squat.py
 script/screenshot_visore.py
+# ANSUR II (dati pubblici, si scaricano da openlab.psu.edu/ansur2) · download from openlab.psu.edu/ansur2
+dati/ansur2/

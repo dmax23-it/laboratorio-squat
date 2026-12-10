@@ -552,6 +552,223 @@
     return { z: -(yBP - D.centro[1]), t: best.t };
   }
   // posizione del bilanciere (asse della sbarra) a riposo, per lato
+  // ----- tessuti molli (script/tessuti_molli.py): "tubi" di pelle per coscia, gamba e addome, scalati con ANSUR II -----
+  // Ogni tubo: sezioni perpendicolari a un asse, raggio della pelle in NA direzioni. Le circonferenze seguono peso, statura
+  // e percentile (regressioni log-log su ANSUR II); il contatto è la compenetrazione tra i tubi, la "compressione" è
+  // la compenetrazione divisa per lo spessore dei tessuti dei due lati.
+  const TM = (() => {
+    const d = D.tessuti; if (!d) return null;
+    const mk = (tb, sp) => {
+      const mx = v => sp ? new V3(2 * Mr.x - v.x, v.y, v.z) : v, mv = v => sp ? new V3(-v.x, v.y, v.z) : v;
+      const A = mx(T(tb.A)), B = mx(T(tb.B));
+      const o = { A, n: B.clone().sub(A).normalize(), e1: mv(Tv(tb.e1)).normalize(), e2: mv(Tv(tb.e2)).normalize(), t: tb.sez.map(s => s.t), r: tb.sez.map(s => s.r) };
+      o.t0 = o.t[0]; o.dt = o.t[1] - o.t[0]; o.L = A.distanceTo(B); return o;
+    };
+    const addome = mk(d.addome, false);
+    // le sezioni dell'addome seguono il segmento lombare alla loro altezza
+    addome.seg = addome.t.map(t => segTronco(addome.A.y + t * addome.n.y));
+    addome.tratti = []; addome.seg.forEach((s, i) => { const u = addome.tratti[addome.tratti.length - 1]; if (u && u.seg === s) u.i1 = i; else addome.tratti.push({ seg: s, i0: i, i1: i }); });
+    return { d, NA: d.NA, coscia: { dx: mk(d.coscia, false), sx: mk(d.coscia, true) }, gamba: { dx: mk(d.gamba, false), sx: mk(d.gamba, true) }, addome };
+  })();
+  const zDaPerc = p => {      // percentile → z (normale standard)
+    const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+    let a = -4, b = 4; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (0.5 * (1 + erf(m / Math.SQRT2)) < p) a = m; else b = m; } return (a + b) / 2;
+  };
+  function scalaTessuti(c) {      // rapporto tra la circonferenza voluta e quella della pelle del dataset (≈ uomo di 80 kg)
+    const R = TM.d.ansur[c.sesso], m = TM.d.modello, W = c.pesoKg, H = STATURA;
+    const pred = (v, z) => Math.exp(R[v].a + R[v].b * Math.log(W) + R[v].c * Math.log(H) + z * R[v].sd);
+    const zc = zDaPerc(clamp(c.percCosce ?? 50, 1, 99) / 100), za = zDaPerc(clamp(c.percAddome ?? 50, 1, 99) / 100);
+    const s = { coscia: pred('thighcircumference', zc) / m.thighcircumference, gamba: pred('calfcircumference', zc) / m.calfcircumference,
+      vita: pred('waistcircumference', za) / m.waistcircumference, prof: pred('waistdepth', za) / m.waistdepth };
+    s.add = a => s.vita * Math.sin(a) ** 2 + s.prof * Math.cos(a) ** 2;     // e1 = avanti: la profondità conta davanti e dietro
+    s.circ = { coscia: pred('thighcircumference', zc), gamba: pred('calfcircumference', zc), vita: pred('waistcircumference', za) };
+    return s;
+  }
+  const scalaDi = (sc, a) => typeof sc === 'number' ? sc : sc(a);
+  function raggioTubo(tb, fi, ang, sc) {
+    const NA = TM.NA, i0 = clamp(Math.floor(fi), 0, tb.r.length - 2), w = clamp(fi - i0, 0, 1);
+    const ka = ((ang / (2 * Math.PI) * NA) % NA + NA) % NA, j0 = Math.floor(ka) % NA, j1 = (j0 + 1) % NA, v = ka - Math.floor(ka);
+    const R0 = tb.r[i0], R1 = tb.r[i0 + 1];
+    return ((R0[j0] * (1 - v) + R0[j1] * v) * (1 - w) + (R1[j0] * (1 - v) + R1[j1] * v) * w) * scalaDi(sc, ang);
+  }
+  function puntiTubo(tb, sc, filtroSez, filtroAng, passo = 1) {      // punti della superficie (coordinate a riposo)
+    const P = [], NA = TM.NA;
+    for (let i = 0; i < tb.r.length; i += passo) {
+      if (!filtroSez(tb.t[i], i)) continue;
+      for (let j = 0; j < NA; j += passo) {
+        const a = j * 2 * Math.PI / NA; if (filtroAng && !filtroAng(a)) continue;
+        const r = tb.r[i][j] * scalaDi(sc, a);
+        P.push({ p: tb.A.clone().addScaledVector(tb.n, tb.t[i]).addScaledVector(tb.e1, r * Math.cos(a)).addScaledVector(tb.e2, r * Math.sin(a)), r, i });
+      }
+    }
+    return P;
+  }
+  function dentroTubo(tb, sc, q, fiMin, fiMax) {      // q a riposo nel sistema del tubo: compenetrazione (mm, > 0 dentro) e raggio
+    const d = q.clone().sub(tb.A), t = d.dot(tb.n), fi = (t - tb.t0) / tb.dt;
+    if (fi < fiMin || fi > fiMax) return null;
+    d.addScaledVector(tb.n, -t);
+    const x = d.dot(tb.e1), y = d.dot(tb.e2), R = raggioTubo(tb, fi, Math.atan2(y, x), sc);
+    return { pen: R - Math.hypot(x, y), R };
+  }
+  const OSSO = 15;      // raggio dell'osso al centro del tubo (mm): sotto non c'è tessuto da comprimere
+  const spessore = R => clamp(R - OSSO, 5, 90);
+  // contatto tra una nuvola di punti (con la sua matrice) e un tubo (con la sua matrice): compenetrazione e compressione massime
+  function contattoPunti(P, Mp, tb, sc, Minv, fiMin, fiMax, extra) {
+    let pen = -Infinity, comp = -Infinity;
+    const M = Minv.clone().multiply(Mp);
+    for (const x of P) {
+      const q = x.p.clone().applyMatrix4(extra ? extra : M);
+      const r = dentroTubo(tb, sc, extra ? q.applyMatrix4(Minv) : q, fiMin, fiMax);
+      if (!r) continue;
+      if (r.pen > pen) pen = r.pen;
+      const k = r.pen / (spessore(r.R) + spessore(x.r));
+      if (k > comp) comp = k;
+    }
+    return { pen, comp };
+  }
+  // zone escluse vicino alle articolazioni (lì la pelle si piega con il giunto, non è contatto tra masse): mm
+  const ESCL = { ginC: 100, ginG: 80, ancaC0: 160, ancaC1: 260, add0: 100 };
+  const cacheTess = {};
+  function preparaTessuti(c) {      // punti e scale per la configurazione (cambiano solo con peso, sesso, percentili)
+    const ch = [c.sesso, c.pesoKg, c.percCosce, c.percAddome, JSON.stringify(ESCL)].join('|');
+    if (cacheTess[ch]) return cacheTess[ch];
+    const sc = scalaTessuti(c), out = { sc };
+    for (const s of ['dx', 'sx']) {
+      const tc = TM.coscia[s], tg = TM.gamba[s];
+      // ginocchio: si escludono gli ultimi ESCL.ginC mm della coscia e i primi ESCL.ginG mm della gamba (lì i tessuti si piegano con l'articolazione)
+      const iCmax = (tc.L - ESCL.ginC - tc.t0) / tc.dt, iGmin = (ESCL.ginG - tg.t0) / tg.dt;
+      out[s] = {
+        iCmax, iGmin,
+        gamba: puntiTubo(tg, sc.gamba, t => t >= ESCL.ginG),
+        coscia: puntiTubo(tc, sc.coscia, t => t <= tc.L - ESCL.ginC),
+        // anca: metà anteriore della coscia, fino a metà femore
+        cosciaAnt: puntiTubo(tc, sc.coscia, t => t >= ESCL.ancaC0 && t <= ESCL.ancaC1, a => Math.cos(a) > -0.2),
+      };
+    }
+    out.addome = TM.addome.tratti.map(tr => ({ ...tr, P: puntiTubo(TM.addome, sc.add, (t, i) => i >= tr.i0 && i <= tr.i1 && t >= ESCL.add0, a => Math.cos(a) > -0.2) }));
+    return (cacheTess[ch] = out);
+  }
+  // flessione aggiuntiva (gradi) → compressione: il segmento distale ruota attorno al suo asse di flessione
+  function contattiTessuti(ist, c, s = 'dx', soloAnca = false) {
+    const pr = preparaTessuti(c), SEG = ist.SEG, sc = pr.sc, ps = pr[s];
+    const Mf = SEG['coscia_' + s].matrix, Mg = SEG['gamba_' + s].matrix, Mb = SEG.bacino.matrix;
+    const tc = TM.coscia[s], tg = TM.gamba[s], ta = TM.addome;
+    const iMf = Mf.clone().invert(), iMg = Mg.clone().invert();
+    const iMa = {}; for (const tr of ta.tratti) iMa[tr.seg] = SEG[tr.seg].matrix.clone().invert();
+    // ginocchio: asse degli epicondili, centro del ginocchio
+    const ep = D.centri['epicondili_' + s].map(T);
+    const Kw = L[s].K.clone().applyMatrix4(Mf), Hw = L[s].H.clone().applyMatrix4(Mf);
+    let aK = ep[1].clone().sub(ep[0]).applyMatrix4(new M4().extractRotation(Mf)).normalize();
+    { const Aw = L[s].A.clone().applyMatrix4(Mg), A2 = Aw.clone().applyMatrix4(rotAttorno(aK, 10, Kw)); if (A2.distanceTo(Hw) > Aw.distanceTo(Hw)) aK.negate(); }
+    const ginocchio = dg => {
+      const Rg = rotAttorno(aK, dg, Kw).multiply(Mg);
+      const a = contattoPunti(ps.gamba, Rg, tc, sc.coscia, iMf, -0.5, ps.iCmax);
+      // coscia nel tubo della gamba ruotata
+      const b = contattoPunti(ps.coscia, Mf, tg, sc.gamba, Rg.clone().invert(), ps.iGmin, tg.r.length - 1);
+      return { pen: Math.max(a.pen, b.pen), comp: Math.max(a.comp, b.comp) };
+    };
+    // anca: asse trasversale del bacino nel centro dell'anca
+    let aH = XAX.clone().applyMatrix4(new M4().extractRotation(Mb)).normalize();
+    { const tr = C.T1.clone().applyMatrix4(Mb).sub(Hw), K2 = Kw.clone().applyMatrix4(rotAttorno(aH, 10, Hw)); if (K2.clone().sub(Hw).angleTo(tr) > Kw.clone().sub(Hw).angleTo(tr)) aH.negate(); }
+    const anca = dg => {
+      const Rf = rotAttorno(aH, dg, Hw).multiply(Mf);
+      let pen = -Infinity, comp = -Infinity;
+      for (const tr of ta.tratti) {
+        const a = contattoPunti(ps.cosciaAnt, Rf, ta, sc.add, iMa[tr.seg], Math.max(tr.i0 - 0.5, (ESCL.add0 - ta.t0) / ta.dt), tr.i1 + 0.5);
+        pen = Math.max(pen, a.pen); comp = Math.max(comp, a.comp);
+      }
+      const iRf = Rf.clone().invert();
+      for (const tr of pr.addome) {
+        const b = contattoPunti(tr.P, SEG[tr.seg].matrix, tc, sc.coscia, iRf, (ESCL.ancaC0 - tc.t0) / tc.dt, (ESCL.ancaC1 - tc.t0) / tc.dt);
+        pen = Math.max(pen, b.pen); comp = Math.max(comp, b.comp);
+      }
+      return { pen, comp };
+    };
+    if (soloAnca) return anca(0).comp;
+    const kMax = (c.compMolli ?? 50) / 100;
+    // angolo (in più rispetto ad ora) a cui inizia il contatto e a cui la compressione arriva al massimo:
+    // si parte dalla posa attuale e ci si allarga a passi di 6° finché il segno cambia, poi bisezione (i valori calcolati si riusano)
+    const soglie = (f, lo, hi) => {
+      const memo = new Map(), F = d => { if (!memo.has(d)) memo.set(d, f(d)); return memo.get(d); };
+      const radice = g => {
+        let a, b;
+        if (g(F(0)) >= 0) { b = 0; a = -6; while (a > lo && g(F(a)) >= 0) { b = a; a -= 6; } if (a <= lo && g(F(Math.max(a, lo))) >= 0) return lo; a = Math.max(a, lo); }
+        else { a = 0; b = 6; while (b < hi && g(F(b)) < 0) { a = b; b += 6; } if (b >= hi) { b = hi; if (g(F(b)) < 0) return Infinity; } }
+        for (let it = 0; it < 6; it++) { const m = (a + b) / 2; if (g(f(m)) >= 0) b = m; else a = m; }
+        return (a + b) / 2;
+      };
+      return { ora: F(0), inizio: radice(r => r.pen), massimo: radice(r => r.comp - kMax) };
+    };
+    const m = ist.misure[s] || {};
+    const sk = soglie(ginocchio, -Math.max(0, m.ginocchio ?? 0), 50), sa = soglie(anca, -Math.max(0, m.anca_bacino ?? 0), 50);
+    return {
+      ginInizio: (m.ginocchio ?? 0) + sk.inizio, ginMax: (m.ginocchio ?? 0) + sk.massimo, ginComp: Math.max(0, sk.ora.comp) * 100, ginPen: sk.ora.pen,
+      ancaInizio: (m.anca_bacino ?? 0) + sa.inizio, ancaMax: (m.anca_bacino ?? 0) + sa.massimo, ancaComp: Math.max(0, sa.ora.comp) * 100, ancaPen: sa.ora.pen,
+      circ: pr.sc.circ,
+    };
+  }
+  // posa + vincolo dei tessuti: se un contatto supera la compressione massima, il ginocchio si flette meno e il tronco si raddrizza
+  function posaT(q, ist, c) {
+    posa(q, ist, c);
+    if (!TM || c.molli !== 'si' || c.tessuti === 'ignora') { ist.misure.tess = null; return q; }
+    if (!ist._rapido || !ist._limT) ist._limT = contattiTessuti(ist, c);
+    let lim = ist._limT, qq = q;
+    const rid = { gin: 0, tronco: 0 };
+    if (c.tessuti === 'blocca') {
+      // ginocchio: la flessione si ferma dove la compressione coscia–polpaccio arriva al massimo
+      for (let it = 0; it < 3; it++) {
+        const eK = ist.misure.dx.ginocchio - lim.ginMax;
+        if (!(eK > 0.3)) break;
+        qq = { ...qq, ginocchio: qq.ginocchio - eK }; rid.gin += eK; posa(qq, ist, c);
+      }
+      // tronco: l'addome è attaccato ai segmenti lombari, quindi il contatto dipende da tutto il tronco e non solo dall'anca:
+      // si cerca (bisezione) l'inclinazione più alta con compressione addome–coscia entro il massimo
+      const kMax = (c.compMolli ?? 50) / 100, comp = () => contattiTessuti(ist, c, 'dx', true);
+      if (comp() > kMax) {
+        const t0 = qq.tronco, prova = t => { qq = { ...qq, tronco: t }; posa(qq, ist, c); return comp() <= kMax; };
+        let lo = -10, hi = t0;
+        if (ist._tMax !== undefined && ist._tMax < t0) {     // parte dal limite del fotogramma (o della prova) precedente
+          const a = Math.max(lo, ist._tMax - 4), b = Math.min(hi, ist._tMax + 4);
+          if (prova(b)) lo = b; else { hi = b; if (prova(a)) lo = a; else hi = a; }
+        }
+        for (let it = 0; it < 7 && hi - lo > (ist._rapido ? 1.5 : 0.4); it++) { const m = (lo + hi) / 2; if (prova(m)) lo = m; else hi = m; }
+        if (qq.tronco !== lo) prova(lo);
+        ist._tMax = lo; rid.tronco = t0 - lo;
+      }
+    }
+    if (!ist._rapido && (rid.gin || rid.tronco)) lim = ist._limT = { ...contattiTessuti(ist, c), ginMax: lim.ginMax, ancaMax: lim.ancaMax };
+    ist.misure.tess = { ...lim, rid };
+    if (rid.tronco > 0.3) ist.misure.tess.ancaMax = ist.misure.dx.anca_bacino;   // blocco reale trovato dalla bisezione sul tronco
+    return qq;
+  }
+  // volumi visibili (semitrasparenti) attaccati ai segmenti
+  const matVol = new THREE.MeshStandardMaterial({ color: 0xd8a48c, roughness: 0.8, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  function geoTubo(tb, sc, i0, i1) {
+    const NA = TM.NA, pos = [], ind = [];
+    for (let i = i0; i <= i1; i++) for (let j = 0; j < NA; j++) {
+      const a = j * 2 * Math.PI / NA, r = tb.r[i][j] * scalaDi(sc, a);
+      const p = tb.A.clone().addScaledVector(tb.n, tb.t[i]).addScaledVector(tb.e1, r * Math.cos(a)).addScaledVector(tb.e2, r * Math.sin(a));
+      pos.push(p.x, p.y, p.z);
+    }
+    for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < NA; j++) {
+      const a = i * NA + j, b = i * NA + (j + 1) % NA, c2 = a + NA, d2 = b + NA; ind.push(a, b, c2, b, d2, c2);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ind); g.computeVertexNormals(); return g;
+  }
+  function aggiornaVolumi(ist, c) {
+    const ch = c.molli === 'si' && c.volumi === 'si' && TM ? [c.sesso, c.pesoKg, c.percCosce, c.percAddome].join('|') : '';
+    if (ist._volCh === ch) return;
+    ist._volCh = ch;
+    for (const g of Object.values(ist.SEG)) for (const m of [...g.children]) if (m.userData.volume) { g.remove(m); m.geometry.dispose(); }
+    if (!ch) return;
+    const sc = scalaTessuti(c), add = (seg, geo) => { const m = new THREE.Mesh(geo, matVol); m.userData = { volume: true }; m.renderOrder = 2; ist.SEG[seg].add(m); };
+    for (const s of ['dx', 'sx']) {
+      add('coscia_' + s, geoTubo(TM.coscia[s], sc.coscia, 0, TM.coscia[s].r.length - 1));
+      add('gamba_' + s, geoTubo(TM.gamba[s], sc.gamba, 0, TM.gamba[s].r.length - 1));
+    }
+    for (const tr of TM.addome.tratti) add(tr.seg, geoTubo(TM.addome, sc.add, tr.i0, Math.min(tr.i1 + 1, TM.addome.r.length - 1)));
+  }
+
   const BARRA = {
     high: (s, c) => { const y = RP.CERV.y - 20; return { P: new V3(RP['SPINA_' + s].x, y, appoggio(y, (c.sbarraMm || 29) / 2, (c.compTess ?? 20) / 100, true).z), seg: 'tronco' }; },
     low: (s, c) => { const y = RP['SPINA_' + s].y - 45; return { P: new V3(RP['SPINA_' + s].x, y, appoggio(y, (c.sbarraMm || 29) / 2, (c.compTess ?? 20) / 100, true).z), seg: 'scapola_' + s }; },
@@ -597,7 +814,7 @@
     : c.limiti === 'personalizzati' ? c['lim_' + k] : null;
   const LIM0 = Object.fromEntries(LIMITI.map(l => ['lim_' + l.k, l.pas]));
 
-  const BAR0 = { sesso: 'm', pesoKg: 80, bilanciere: 'nessuno', caricoKg: 100, presa: 0, sbarraMm: 29, compTess: 20, equilibrio: 'libero', puntoPiede: 45, wBacino: 30, wTronco: 60, wCaviglia: 10, wBraccia: 0 };
+  const BAR0 = { molli: 'no', percCosce: 50, percAddome: 50, tessuti: 'blocca', compMolli: 50, volumi: 'no', sesso: 'm', pesoKg: 80, bilanciere: 'nessuno', caricoKg: 100, presa: 0, sbarraMm: 29, compTess: 20, equilibrio: 'libero', puntoPiede: 45, wBacino: 30, wTronco: 60, wCaviglia: 10, wBraccia: 0 };
   const PRESET = {
     'Rigido': { ...BAR0, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
     'Versione 4': { ...BAR0, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 1, rotazione: 0, astragalo: 'cupola', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
@@ -1201,20 +1418,23 @@
   const PASSO = { spost: 10, tronco: 2, caviglia: 2, braccia: 5 };
   const LIMG = { spost: [-400, 400], tronco: [-10, 80], caviglia: [-10, 50], braccia: [-20, 180] };
   function posaModello(p, ist, c) {
+    aggiornaVolumi(ist, c);
     const W = { spost: c.wBacino, tronco: c.wTronco, caviglia: c.wCaviglia, braccia: c.wBraccia };
     const somma = Object.values(W).reduce((a, b) => a + b, 0);
     const valuta = d => {
       const q = { ...p, spost: clamp(d.spost, ...LIMG.spost) };
       for (const k of ['tronco', 'caviglia', 'braccia']) q[k] = clamp(p[k] + d[k], ...LIMG[k]);
-      ist._rapido = true; posa(q, ist, c); ist._rapido = false; return { b: baricentro(ist, c), q };
+      // posaT può raddrizzare il tronco (addome contro le cosce) a ogni valutazione, con la flessione d'anca di quel momento
+      ist._rapido = true; const qq = posaT(q, ist, c); ist._rapido = false; return { b: baricentro(ist, c), q: qq, qv: q };
     };
     const zero = { spost: 0, tronco: 0, caviglia: 0, braccia: 0 };
+    ist._limT = null;      // limiti dei tessuti ricalcolati per questo fotogramma
     let r = valuta(zero), target = null, corr = null;
     if (c.equilibrio === 'vincolato' && somma > 0) {
       target = r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT);
       // sensibilità del baricentro ai compensi: riusate dal fotogramma precedente se la configurazione è la stessa
       const chiave = JSON.stringify([W, c.bilanciere, c.caricoKg, c.pesoKg, c.sesso, c.presa, Math.sign(target - r.b.G.z)]);
-      const dir = {}, r0 = r, riusa = !!(ist._eq && ist._eq.chiave === chiave);
+      const dir = {}, r0 = r, riusa = !!(ist._eq && ist._eq.chiave === chiave) && !(ist.misure.tess && ist.misure.tess.rid.tronco > 0.5);   // col tronco fermato dai tessuti le sensibilità cambiano: si ricalcolano
       if (riusa) Object.assign(dir, ist._eq.dir);
       else for (const k of Object.keys(W)) {
         dir[k] = 0; if (!W[k]) continue;
@@ -1224,7 +1444,9 @@
       }
       r = r0;
       const dDi = lam => Object.fromEntries(Object.keys(W).map(k => [k, lam * dir[k]]));
-      const err = lam => { r = valuta(dDi(lam)); return r.b.G.z - target; };
+      // se il bersaglio non si raggiunge (compensi bloccati, es. tronco fermato dai tessuti) si tiene la prova più vicina
+      let best = { r, e: r.b.G.z - target };
+      const err = lam => { r = valuta(dDi(lam)); const e = r.b.G.z - target; if (Math.abs(e) < Math.abs(best.e)) best = { r, e }; return e; };
       let l0 = 0, e0 = r.b.G.z - target, l1 = -e0, e1 = err(l1), it = 0;
       for (; it < 8 && Math.abs(e1) > 0.5; it++) {
         const l2 = Math.abs(e1 - e0) > 1e-6 ? l1 - e1 * (l1 - l0) / (e1 - e0) : l1 - e1;
@@ -1232,10 +1454,15 @@
       }
       // se la convergenza è stata lenta, al prossimo fotogramma le sensibilità si ricalcolano
       ist._eq = it <= 3 && Math.abs(e1) <= 0.5 ? { chiave, dir: { ...dir } } : null;
+      if (Math.abs(e1) > Math.abs(best.e) + 0.5) { r = best.r; e1 = best.e; }
       corr = { spost: r.q.spost, tronco: r.q.tronco - p.tronco, caviglia: r.q.caviglia - p.caviglia, braccia: r.q.braccia - p.braccia, errore: e1 };
     }
     // posa finale con la ricerca completa della mano (durante il risolutore la mano tiene la rotazione precedente)
-    if (c.bilanciere !== 'nessuno') { posa(r.q, ist, c); r = { b: baricentro(ist, c), q: r.q }; }
+    // posa finale completa (mano con la ricerca completa, contatti dei tessuti ricalcolati)
+    { const qv = r.qv || r.q, qq = posaT(qv, ist, c); r = { b: baricentro(ist, c), q: qq };
+      // rispetto alla posa voluta (copione + equilibrio): quanto hanno tolto i tessuti
+      if (ist.misure.tess) { ist.misure.tess.rid = { gin: Math.max(0, qv.ginocchio - qq.ginocchio), tronco: Math.max(0, qv.tronco - qq.tronco) };
+        if (ist.misure.tess.rid.tronco > 0.5) ist.misure.tess.bloccoTronco = qq.tronco; } }
     ist.bar = r.b; ist.corr = corr;
     // per gli avvisi: quali compensi non hanno potuto lavorare
     const NOMI = { spost: 'bacino', tronco: 'tronco', caviglia: 'caviglia', braccia: 'braccia' };
@@ -1243,7 +1470,8 @@
     if (corr) {
       if (r.q.spost <= LIMG.spost[0] + 1 || r.q.spost >= LIMG.spost[1] - 1) info.saturi.push('bacino (spostamento massimo ±40 cm)');
       for (const k of ['tronco', 'caviglia', 'braccia']) if (W[k] > 0 && (r.q[k] <= LIMG[k][0] + 0.1 || r.q[k] >= LIMG[k][1] - 0.1)) info.saturi.push(`${NOMI[k]} (arrivato a ${r.q[k].toFixed(0)}°, fine corsa ${LIMG[k][0]}…${LIMG[k][1]}°)`);
-      if (W.caviglia > 0 && ist.misure.dx && limite(c, 'dorsi') !== null && ist.misure.dx.dorsi >= limite(c, 'dorsi') - 0.5) info.saturi.push(`caviglia (dorsiflessione al limite di ${limite(c, 'dorsi')}°)`);
+      if (W.tronco > 0 && ist.misure.tess && ist.misure.tess.rid.tronco > 0.5) info.saturi.push(`tronco (fermo a ${r.q.tronco.toFixed(0)}°: l'addome tocca le cosce)`);
+      if (W.caviglia > 0 && !info.saturi.some(x => x.startsWith('caviglia')) && ist.misure.dx && limite(c, 'dorsi') !== null && ist.misure.dx.dorsi >= limite(c, 'dorsi') - 0.5) info.saturi.push(`caviglia (dorsiflessione al limite di ${limite(c, 'dorsi')}°)`);
     }
     ist.misure.corr_info = info;
     Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori,
@@ -1261,9 +1489,16 @@
   // ----- regole: pannello -----
   const gradi = v => v.toFixed(0) + '°';
   const REGOLE = [
-    { sez: 'Corpo', id: 'corpo', ries: c => `${c.sesso === 'm' ? 'uomo' : 'donna'} · ${c.pesoKg} kg` },
+    { sez: 'Corpo e tessuti molli', id: 'corpo', ries: c => `${c.molli === 'si' ? 'tessuti sì' : 'tessuti no'} · ${c.sesso === 'm' ? 'uomo' : 'donna'} · ${c.pesoKg} kg` + (c.molli === 'si' ? ` · cosce ${c.percCosce}° · addome ${c.percAddome}°` : '') },
     { k: 'sesso', scelte: [['m', 'Uomo (masse di de Leva 1996)'], ['f', 'Donna (masse di de Leva 1996)']] },
     { k: 'pesoKg', min: 40, max: 160, step: 1, nome: 'Peso corporeo', fmt: v => v.toFixed(0) + ' kg' },
+    { k: 'molli', scelte: [['no', 'Tessuti molli spenti'], ['si', 'Tessuti molli accesi (in sviluppo)']],
+      nota: 'In sviluppo. Ora i tessuti sono solo ingombro: tubi rigidi che, oltre la compressione scelta, fermano il ginocchio o raddrizzano il tronco come un finecorsa. Non ci sono ancora forze di contatto, resistenza elastica, scarico del ginocchio né rimbalzo, e i volumi non si deformano. Stiamo sviluppando la versione con la resistenza elastica (forza di contatto tarata su Zelle 2007).' },
+    { k: 'percCosce', se: c => c.molli === 'si', min: 1, max: 99, step: 1, nome: 'Cosce e polpacci: percentile a parità di peso (ANSUR II)', fmt: v => v.toFixed(0) + '°' + (TM ? ` · coscia ${Math.round(scalaTessuti(cfg[scheda]).circ.coscia / 10)} cm` : '') },
+    { k: 'percAddome', se: c => c.molli === 'si', min: 1, max: 99, step: 1, nome: 'Addome: percentile a parità di peso (ANSUR II)', fmt: v => v.toFixed(0) + '°' + (TM ? ` · vita ${Math.round(scalaTessuti(cfg[scheda]).circ.vita / 10)} cm` : '') },
+    { k: 'tessuti', se: c => c.molli === 'si', scelte: [['blocca', 'Contatti dei tessuti: fermano ginocchio e anca'], ['segnala', 'Contatti dei tessuti: solo segnalati'], ['ignora', 'Ignora i tessuti molli']] },
+    { k: 'compMolli', min: 10, max: 80, step: 1, nome: 'Compressione massima dei tessuti a contatto', fmt: v => v.toFixed(0) + '%', se: c => c.molli === 'si' && c.tessuti !== 'ignora' },
+    { k: 'volumi', se: c => c.molli === 'si', scelte: [['no', 'Volumi dei tessuti nascosti'], ['si', 'Mostra i volumi di cosce, polpacci e addome']] },
     { sez: 'Bilanciere e presa', id: 'bil', ries: c => c.bilanciere === 'nessuno' ? 'senza' : `${{ front: 'front', high: 'high bar', low: 'low bar' }[c.bilanciere]} · ${String(c.caricoKg).replace('.', ',')} kg` },
     { k: 'bilanciere', scelte: [['nessuno', 'Senza bilanciere'], ['front', 'Front squat (sui deltoidi anteriori)'], ['high', 'High bar (trapezio, sotto C7)'], ['low', 'Low bar (sotto la spina della scapola)']] },
     { k: 'caricoKg', min: 25, max: 400, step: 2.5, nome: 'Carico totale (bilanciere compreso)', fmt: v => v.toFixed(1).replace('.0', '') + ' kg', se: c => c.bilanciere !== 'nessuno' },
@@ -1322,7 +1557,9 @@
           b.onclick = () => { c[r.k] = v; c.preset = null; disegnaRegole(); rifai(); };
           d.appendChild(b);
         }
-        box.appendChild(d); continue;
+        box.appendChild(d);
+        if (r.nota) { const n = document.createElement('p'); n.className = 'notaRiga'; n.textContent = r.nota; box.appendChild(n); }
+        continue;
       }
       const d = document.createElement('div'); d.className = 'cursore';
       d.innerHTML = `<label>${r.nome}<b>${r.fmt(c[r.k])}</b></label><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${c[r.k]}">`;
@@ -1370,6 +1607,7 @@
       : `<div>${modo === 'A' ? A : B}</div>`;
   }
 
+  const angT = v => Number.isFinite(v) ? Math.round(v) + '°' : 'mai';
   function aggiornaMisure() {
     const a = IST.A.misure, b = IST.B.misure, conB = modo !== 'A';
     const r = (v, u = '°') => (v === undefined ? '–' : v.toFixed(0) + u);
@@ -1406,6 +1644,12 @@
       riga('Dita (media): MCP', m => m.dx.mcp) + riga('Dita (media): PIP', m => m.dx.pip) + riga('Dita (media): DIP', m => m.dx.dip) +
       riga('Centro anche da terra', m => m.anche_altezza, ' mm') +
       riga('Anche arretrate per il limite di caviglia', m => m.anche_indietro, ' mm') +
+      `<tr><td colspan="3" class="sez">Tessuti molli (contatti)</td></tr>` +
+      riga('Circonferenza coscia / polpaccio / vita', m => m.tess ? { toFixed: () => `${Math.round(m.tess.circ.coscia / 10)} / ${Math.round(m.tess.circ.gamba / 10)} / ${Math.round(m.tess.circ.vita / 10)}` } : undefined, ' cm') +
+      riga('Coscia–polpaccio: contatto da / blocco a (ginocchio)', m => m.tess ? { toFixed: () => `${angT(m.tess.ginInizio)} / ${angT(m.tess.ginMax)}` } : undefined) +
+      riga('Addome–coscia: contatto da / blocco a (anca sul bacino)', m => m.tess ? { toFixed: () => `${angT(m.tess.ancaInizio)} / ${angT(m.tess.ancaMax)}` } : undefined) +
+      riga('Compressione ora: coscia–polpaccio / addome–coscia', m => m.tess ? { toFixed: () => `${Math.round(m.tess.ginComp)} / ${Math.round(m.tess.ancaComp)}` } : undefined, '%') +
+      riga('Fermati dai tessuti: ginocchio / tronco', m => m.tess ? { toFixed: () => `−${m.tess.rid.gin.toFixed(0)} / −${m.tess.rid.tronco.toFixed(0)}` } : undefined) +
       `<tr><td colspan="3" class="sez">Baricentro (corpo + bilanciere)</td></tr>` +
       riga('Sul piede: % dal tallone alla punta', m => m.bar_perc, '%') +
       riga('Carico sull’avampiede (leva tallone–teste metatarsali)', m => m.bar_avampiede, '%') +
@@ -1444,13 +1688,23 @@
   function avvisi(m, c) {
     const out = [], f0 = v => v.toFixed(0), dx = m.dx || {};
     const info = m.corr_info || {};
+    const ts = m.tess;
+    if (ts) {
+      const kMax = c.compMolli ?? 50;
+      if (ts.rid.gin > 0.5) out.push(`Le cosce toccano i polpacci: il ginocchio si ferma a ${angT(ts.ginMax)}, ${f0(ts.rid.gin)}° meno del copione. Il contatto inizia a ${angT(ts.ginInizio)}; oltre, i tessuti sarebbero schiacciati più del ${kMax}% scelto.`);
+      if (ts.rid.tronco > 0.5) out.push(`L'addome tocca le cosce: il tronco si ferma a ${f0(ts.bloccoTronco)}° di inclinazione, ${f0(ts.rid.tronco)}° meno di quanto chiedevano copione ed equilibrio. L'anca sul bacino arriva a ${f0(dx.anca_bacino ?? ts.ancaMax)}° (contatto da ${angT(ts.ancaInizio)}). Con più addome aiutano piedi più larghi e punte più aperte (le cosce vanno ai lati della pancia), oppure meno profondità.`);
+      if (c.tessuti === 'segnala' && ts.ginComp > kMax) out.push(`Cosce e polpacci si compenetrano oltre la compressione scelta (${f0(ts.ginComp)}% contro ${kMax}%): una persona con queste circonferenze non arriverebbe a questa flessione del ginocchio.`);
+      if (c.tessuti === 'segnala' && ts.ancaComp > kMax) out.push(`Addome e cosce si compenetrano oltre la compressione scelta (${f0(ts.ancaComp)}% contro ${kMax}%): una persona con questo addome dovrebbe tenere il tronco più dritto o allargare i piedi.`);
+      if (c.pesoKg > (c.sesso === 'm' ? 124 : 98) || c.pesoKg < (c.sesso === 'm' ? 58 : 47)) out.push(`Peso fuori dall'intervallo di ANSUR II (1°–99° percentile ${c.sesso === 'm' ? '58–124' : '47–98'} kg): circonferenze e contatti dei tessuti sono un'estrapolazione.`);
+    }
     if (c.equilibrio === 'vincolato') {
       if (!info.somma) out.push('Equilibrio vincolato ma tutti i compensi (bacino, tronco, caviglia, braccia) sono a 0%: il modello non ha niente da muovere per spostare il baricentro. Dai una percentuale ad almeno uno.');
       else if (m.corr_errore !== undefined && Math.abs(m.corr_errore) > 5) {
         const verso = m.corr_errore > 0 ? 'troppo avanti' : 'troppo indietro';
         out.push(`Il baricentro non arriva al ${f0(c.puntoPiede)}% del piede: resta al ${f0(m.bar_perc)}% (${verso} di ${f0(Math.abs(m.corr_errore))} mm). ` +
           (info.saturi && info.saturi.length ? `Compenso già al limite: ${info.saturi.join(', ')}. ` : `I compensi attivi (${info.attivi.join(', ')}) non bastano. `) +
-          `Prova a dare più peso a un altro compenso, ad allargare i limiti articolari o a spostare il bersaglio verso ${m.corr_errore > 0 ? 'le punte' : 'il tallone'}.`);
+          ((info.saturi || []).some(x => x.includes('addome')) ? `L'addome impedisce al tronco di inclinarsi abbastanza: a questa profondità, con questo carico, una persona con questo addome non sta in equilibrio. Nella realtà perde profondità o allarga i piedi e apre le punte (il modello non lo fa da solo).` :
+          `Prova a dare più peso a un altro compenso, ad allargare i limiti articolari o a spostare il bersaglio verso ${m.corr_errore > 0 ? 'le punte' : 'il tallone'}.`));
       }
     } else if (m.bar_fuori) {
       out.push(`Baricentro fuori dalla base d'appoggio (${f0(m.bar_perc)}% del piede${m.bar_perc > 100 ? ', oltre la punta' : ', dietro il tallone'}): con questa posa e questo carico una persona cadrebbe ${m.bar_perc > 100 ? 'in avanti' : 'all\'indietro'}. Attiva "Equilibrio vincolato" o riduci il carico.`);
@@ -1585,12 +1839,68 @@
     controls.update(); disegna(); requestAnimationFrame(ciclo);
   })();
 
+
+  // ----- bibliografia: ogni fonte, perché c'è e dove è usata -----
+  const FONTI = [
+    ['Dati 3D', [
+      ['BodyParts3D 4.0 (2013), The Database Center for Life Science (DBCLS). Licenza CC BY 4.0. dbarchive.biosciencedbc.jp/en/bodyparts3d', 'Tutte le ossa dello scheletro (205) e la pelle (FJ2810).', 'Mesh delle ossa, centri articolari, assi dei condili e dei malleoli, contatti articolari. La pelle serve per l\'appoggio del bilanciere, gli spessori del palmo e i tubi dei tessuti molli.', 'Alta per la forma delle ossa; un solo soggetto, in piedi, senza cartilagini, menischi e capsule.'],
+    ]],
+    ['Ginocchio', [
+      ['Johal P, Williams A, Wragg P, Hunt D, Gedroyc W. Tibio-femoral movement in the living knee. J Biomech 2005;38:269.', 'Rotazione interna della tibia in flessione e perno sul piatto mediale.', 'Regola "rotazione del ginocchio": 100% = circa 20° di rotazione interna a 120°, perno mediale; rollback del condilo laterale.', 'Media: RM in vivo, pochi soggetti, carico parziale. Lo screw-home (~10° nei primi 20°) è una stima.'],
+      ['Insall J, Salvati E. Patella position in the normal knee joint. Radiology 1971.', 'Rapporto tendine rotuleo / lunghezza della rotula.', 'Il tendine rotuleo è imposto lungo quanto la rotula (rapporto 1,0, normale 0,8-1,2), perché la rotula del dataset è bassa (0,56).', 'Alta come riferimento clinico; la scelta 1,0 è nostra.'],
+      ['Zelle J, Barink M, Loeffen R, De Waal Malefijt M, Verdonschot N. Thigh-calf contact force measurements in deep knee flexion. Clin Biomech 2007 (PubMed 17512647).', 'Contatto coscia-polpaccio in flessione profonda.', 'Taratura dei tessuti molli: nessun contatto sotto ~130°, flessione massima in squat 151,8°, forza ~34% del peso per gamba. Anche riferimento per la flessione passiva del ginocchio.', 'Media: pochi soggetti sani. La forza non è ancora usata (in sviluppo).'],
+      ['Studio sul contatto coscia-polpaccio, J Biomech 2017 (citazione da completare).', 'Inizio del contatto nei maschi a ~121°.', 'Confronto per la taratura del contatto (nel modello ~123° a 80 kg).', 'Da verificare: riferimento non ancora riletto per esteso.'],
+      ['Spazio articolare del ginocchio in carico, PMC2542509; spessori di cartilagine in RM.', 'Spazio radiografico femore-tibia 4,8-5,7 mm.', 'Spazio femore-tibia di 5 mm nelle tabelle di contatto.', 'Media.'],
+      ['Rotazione assiale passiva del ginocchio, PLoS One 2016 (PMC4965218), e studio robotico (citazione da completare).', '4,0±2,0° con 2,5 Nm; 17,5-20° con 4 Nm a 90°.', 'Limite passivo della lassità rotatoria del ginocchio: 15°.', 'Bassa-media: dipende molto dal momento applicato.'],
+    ]],
+    ['Caviglia e piede', [
+      ['Sheehan FT. The instantaneous helical axis of the subtalar and talocrural joints. 2010 (rivista da verificare).', 'Asse della tibio-tarsica.', 'Tibio-tarsica come cerniera sull\'asse dei malleoli.', 'Media: l\'asse reale si sposta; qui è fisso.'],
+      ['Inman VT. The Joints of the Ankle. Williams & Wilkins 1976.', 'Asse della sottoastragalica.', 'Sottoastragalica a un grado di libertà, asse inclinato ~42° e deviato ~23° in dentro (valori medi).', 'Media: grande variabilità tra persone.'],
+      ['Millington S et al. Cartilage thickness of the tibiotalar joint. 2007 (PubMed 16949841).', 'Spessore della cartilagine: 1,1 mm astragalo, 1,16 mm tibia.', 'Blocco osseo della dorsiflessione calcolato sulle mesh (~33°).', 'Alta (cadavere).'],
+      ['Ward SR et al. JOSPT 2019 (PubMed 31337266).', 'Quota della dorsiflessione nel weight-bearing lunge: 91,8% tibio-tarsica, 8,2% retropiede/mesopiede.', 'Limite passivo della tibio-tarsica a 38° e ripartizione col mesopiede.', 'Media-alta.'],
+      ['Bennell K et al. 1998 (weight-bearing lunge); PubMed 28108266.', 'Inclinazione tibiale nel lunge: 39-45°.', 'Confronto per la dorsiflessione massima.', 'Media-alta.'],
+      ['Lundgren P et al. Gait Posture 2008; revisione J Foot Ankle Res 2009.', 'Movimento di talonavicolare e calcaneocuboidea nel cammino.', 'Ordine di grandezza dei limiti del mesopiede (2 / 4°, stime).', 'Bassa per lo squat: dati del cammino.'],
+      ['Beimers L et al. 2008 (TC); Sci Rep 2020 (TC in carico).', 'Arco eversione-inversione della sottoastragalica: 37,3±5,9° e 31,5±9,1°.', 'Limiti di supinazione e pronazione (la ripartizione 20-25 / 8-12 è a memoria).', 'Media.'],
+    ]],
+    ['Anca, bacino e colonna', [
+      ['Soucie JM et al. Range of motion measurements: reference values. Haemophilia 2011 (CDC).', 'Flessione attiva di ginocchio e anca per età e sesso.', 'Limiti attivi: ginocchio 137,7° M / 141,9° F, anca 130,4° M / 133,8° F.', 'Alta (campione grande).'],
+      ['Valori AAOS riportati in Sports Health (PMC8167346).', 'Escursioni passive dell\'anca da supino.', 'Limiti passivi: flessione 128°, abduzione 33°, rotazioni 42-44°.', 'Media: misure da supino, non in squat.'],
+      ['Studio radiologico sulla flessione lombare per livello, 602 pazienti (PMC8009657).', 'Mediana 6,6° per livello.', 'Limite attivo della flessione lombare (~40° su 6 livelli); il passivo 55° è a memoria.', 'Media: pazienti, non atleti.'],
+      ['Retroversione del bacino nello squat (PMC10987311).', 'Compenso che inizia intorno a 110° di flessione d\'anca.', 'Valori predefiniti della retroversione (da tarare).', 'Bassa: dati scarsi.'],
+    ]],
+    ['Baricentro e masse', [
+      ['de Leva P. Adjustments to Zatsiorsky-Seluyanov\'s segment inertia parameters. J Biomech 1996;29:1223 (file BMClab/BMC).', 'Masse e baricentri dei segmenti, uomo e donna.', 'Baricentro del corpo, equilibrio sul piede, peso corporeo.', 'Media: giovani studenti di educazione fisica, non powerlifter.'],
+    ]],
+    ['Bilanciere, presa e mani', [
+      ['IPF Technical Rulebook 2026, 2.3-2.4.', 'Misure ufficiali di bilanciere, collari e dischi.', 'Lunghezza, tacche a 81 cm, diametri, spessori massimi, colori 25/20/15 kg, ordine dei dischi.', 'Alta.'],
+      ['Schede tecniche Eleiko, XMARK, Strength Shop.', 'Spessori e diametri dei dischi piccoli.', 'Dischi da 10, 5, 2,5 e 1,25 kg; spessori dei dischi grandi.', 'Media: variano tra produttori.'],
+      ['Glassbrook DJ et al. A review of the biomechanical differences between the high-bar and low-bar back-squat. JSCR 2017; articolo in Medicina 2026 (citazione da completare).', 'Repere della sbarra per high bar, low bar e front.', 'Posizione della sbarra rispetto a C7, spina della scapola e clavicola (le distanze in mm sono stime).', 'Media per i repere; bassa per le distanze.'],
+      ['O\'Driscoll SW et al. The relationship between wrist position, grasp size, and grip strength. J Hand Surg 1992.', 'Posizione spontanea del polso nella presa di forza: ~35° di estensione, ~7° ulnare.', 'Costo di comfort con cui si sceglie la posizione di polso e avambraccio.', 'Media.'],
+      ['Valori clinici di riferimento AAOS per dita e pollice.', 'Escursioni normali delle articolazioni della mano e del polso.', 'Limiti di dita, pollice e polso e avvisi del polso.', 'Media.'],
+    ]],
+    ['Tessuti molli (in sviluppo)', [
+      ['ANSUR II, US Army Anthropometric Survey 2012, dati pubblici (openlab.psu.edu/ansur2): 4.082 uomini, 1.986 donne.', 'Circonferenze di coscia, polpaccio e vita e profondità della vita per peso, statura e sesso.', 'Regressioni log-log che allargano i tubi dei tessuti molli; percentili di cosce e addome.', 'Alta come dati; sono militari: oltre ~124 kg (uomini) è un\'estrapolazione; non distingue muscolo e grasso.'],
+      ['Singh B et al. J Appl Biomech 2013 (PubMed 23183157).', 'Contatto addome-coscia negli obesi da seduti: forza ~10% del peso.', 'Unico riferimento per il contatto addome-coscia; la taratura per lo squat è una stima geometrica.', 'Bassa per lo squat.'],
+      ['McGillivary 2015 (citazione da completare).', 'Contatti dei tessuti molli in flessione profonda.', 'Consultato nella ricerca preliminare sui tessuti molli; nessun valore entra direttamente nel modello.', 'Da verificare.'],
+    ]],
+  ];
+  {
+    const el = document.getElementById('biblioTesto');
+    if (el) el.innerHTML = FONTI.map(([sez, v]) => `<h3>${sez}</h3>` + v.map(([rif, cosa, uso, aff]) =>
+      `<div class="fonte"><p class="rif">${rif}</p><p><b>Cosa dice:</b> ${cosa}</p><p><b>Dove è usata:</b> ${uso}</p><p><b>Affidabilità:</b> ${aff}</p></div>`).join('')).join('') +
+      `<p class="nota">Valori indicati come "a memoria" o "stima" nelle note del laboratorio non hanno una fonte diretta e vanno verificati. Le citazioni segnate "da completare" non sono ancora state rilette per intero.</p>`;
+    const apri = document.getElementById('biblioApri'), chiudi = document.getElementById('biblioChiudi'), pag = document.getElementById('biblio');
+    if (apri) apri.onclick = () => pag.classList.add('aperta');
+    if (chiudi) chiudi.onclick = () => pag.classList.remove('aperta');
+  }
+
   document.getElementById('note').innerHTML = `
     <b>Da dove vengono le regole.</b> Ginocchio: asse di flessione = asse geometrico dei condili posteriori (centri delle sfere adattate, raggi ~18 mm). Varo-valgo “libero”: il ginocchio si inclina sul piano frontale finché compartimento mediale e laterale sono entrambi a 5 mm. Rotula: tendine = lunghezza della rotula (Insall-Salvati 1,0; il dataset ha 0,56). La rotula scorre anche di lato: a ogni angolo si sposta lungo l'asse dei condili fin dove scende più a fondo nella troclea / gola intercondilica (entra tra 0 e 30°; risultato: ~8 mm in dentro in flessione profonda). Tabelle di contatto calcolate sulle mesh (spazio femore–tibia 5 mm, rotula–femore 5 mm, tendine rotuleo a lunghezza costante) per ogni combinazione di rollback e rotazione, qui interpolate. Rotazione “100%”: circa 20° di rotazione interna della tibia a 120° con perno sul piatto mediale (Johal 2005, J Biomech 38:269); comprende lo screw-home nei primi 20° (stima: circa 10°). Rollback 100%: 12 mm medi a 120° più 9 mm fino a 150°. Rotula: 70% della flessione del ginocchio, scorre solo nel piano sagittale: se una combinazione di rollback e rotazione allontana troppo la tuberosità tibiale, la riga “Tendine rotuleo: allungamento richiesto” lo segnala (sopra 2 mm la combinazione non è compatibile con un tendine inestensibile).<br><br>
     Caviglia: tibio-tarsica a cerniera sull'asse dei malleoli (Sheehan 2010), 2,3 mm per la cartilagine. Sottoastragalica “Inman”: 1 grado di libertà, asse inclinato ~42° e deviato ~23° in dentro (valori medi, in vivo molto variabili); la parte di rotazione tibia–piede che l'asse non riesce a spiegare entro il range della sottoastragalica (supinazione/pronazione massime regolabili, valori indicativi) la prende il ginocchio come rotazione assiale libera (entro il limite scelto: a ginocchio flesso la rotazione passiva è di decine di gradi); quello che resta è mostrato come “non assorbita”. <b>Catena chiusa:</b> con la sottoastragalica di Inman la gamba si risolve come catena chiusa piede → sottoastragalica → tibio-tarsica → tibia (vincolata al mortaio) → ginocchio (tabelle + lassità assiale) → femore → anca: incognite dorsiflessione, sottoastragalica, flessione e lassità, condizione “testa del femore nel centro dell'anca”. Con “ginocchio guidato sulla punta” si cerca anche la direzione voluta del ginocchio, ma in fondo allo squat la tibia è quasi parallela all'asse della sottoastragalica, che allora la fa solo ruotare su se stessa: la direzione del ginocchio la decide l'asse dei malleoli (con queste ossa 6–10° dentro la linea del 2º dito). Si dà la precedenza all'anca centrata.<br><br>
     Bacino: la retroversione ruota il bacino attorno all'asse delle anche e si scarica in parti uguali sui 6 livelli lombari (T12–S1); il torace mantiene l'inclinazione comandata. Valori di letteratura scarsi (compenso che inizia intorno a 110° di flessione d'anca: PMC10987311): da tarare.<br><br>
     <b>Limiti articolari</b> (attivo / passivo, gradi; dove non c'è fonte il valore è a memoria e va verificato): dorsiflessione tibio-tarsica 20 / 38: attiva a catena aperta ~20° (a memoria); passiva = blocco osseo calcolato dalle mesh: cartilagine di 1,1 mm sull'astragalo e 1,16 mm sulla tibia (Millington 2007, cadavere, PubMed 16949841), quindi 2,3 mm sulla cupola e nessuna sul collo dell'astragalo, che non è articolare; il bordo anteriore della tibia tocca il collo a ~33° nelle mesh; il limite è messo a 38°, media della letteratura per la sola tibio-tarsica (91,8% di 39–45°), accettando ~4 mm di compenetrazione in fondo. In letteratura il weight-bearing lunge dà 39–45° di inclinazione tibiale (PubMed 28108266, Bennell 1998), di cui il 91,8% alla tibio-tarsica (Ward 2019, JOSPT, PubMed 31337266): il blocco a 30° di queste mesh è quindi più basso del reale, probabilmente per la cerniera rigida. Mesopiede 2 / 4: il retropiede (calcagno + astragalo) ruota sull'appoggio del tallone, l'arco si abbassa; contribuisce l'8,2% del totale (Ward 2019), cioè ~9% della tibio-tarsica; in cammino talonavicolare ~7–8° e calcaneocuboidea ~2–8° sagittali (Lundgren 2008; revisione J Foot Ankle Res 2009); i limiti 2 / 4 sono stime. Cartilagine/spazi: ginocchio 5 mm (spazio radiografico in carico 4,8–5,7 mm, PMC2542509; MRI: femore 2,34 mm + tibia ~1,6 mm), anca 3,8 mm medi tra testa e acetabolo nelle mesh (letteratura 1,3–3,0 + 0,8–2,3 mm), femoro-rotulea 5 mm (dati scarsi: troclea 3,6–4,4 mm in giovani). sottoastragalica: arco totale eversione–inversione 37,3±5,9° sotto carico (Beimers 2008, TC) e 31,5±9,1° (TC in carico, Sci Rep 2020); la ripartizione supinazione 20–25 / pronazione 8–12 è a memoria; rotazione assiale passiva del ginocchio a 90°: 4,0±2,0° con 2,5 Nm (PLoS One 2016, PMC4965218), 17,5–20° con 4 Nm (studio robotico): uso 15° come passivo, 0 come attivo; flessione del ginocchio: attiva 137,7° M / 141,9° F a 20–44 anni (Soucie 2011, CDC), passiva ~152–156° in accosciata e inginocchiamento, con contatto coscia–polpaccio da ~130° (PubMed 17512647); anca (passivi, supino, AAOS riportati in Sports Health, PMC8167346): flessione 128,4±6,7°, abduzione 33,0±4,8°, rotazione interna 42,1±9,6°, esterna 43,9±8,4°; Soucie 2011: flessione 130,4° M / 133,8° F; i valori attivi dell'anca sono a memoria; colonna lombare: per livello mediana 6,6° (studio radiologico, 602 pazienti, PMC8009657) → ~40° su 6 livelli; 55° passivo a memoria. I limiti di caviglia, sottoastragalica e lassità del ginocchio entrano nel calcolo; gli altri sono solo segnalati (la posa li prende dal copione). Abduzione e rotazione dell'anca: angoli di Euler del femore nel bacino rispetto alla stazione eretta del dataset (con la stance larga partono già diversi da zero).<br><br>
     <b>Baricentro</b>: masse e posizione del baricentro di ogni segmento da de Leva 1996 (J Biomech 29:1223, tabelle uomo/donna, file BMClab/BMC), tronco diviso in tre parti (C7–xifoide, xifoide–ombelico, ombelico–centro anche), testa vertice–C7. L'ombelico non è sullo scheletro: stimato all'altezza del disco L3-L4, 20 mm davanti alla linea xifoide–sinfisi. In piedi il baricentro risulta al 55% della statura (uomo) e 55% (donna). Il campione di de Leva/Zatsiorsky sono giovani studenti di educazione fisica, non powerlifter. Squat lento: il punto di pressione sul piede coincide con la proiezione del baricentro (equilibrio statico); l'inerzia non è considerata. Carico sull'avampiede: leva semplice tra tallone e teste metatarsali (stima). <b>Bilanciere</b>: high bar sul trapezio subito sotto C7 (centro della sbarra 20 mm sotto e 35 mm dietro l'apice della spinosa), low bar sotto la spina della scapola sul deltoide posteriore (45 mm sotto il punto più posteriore della spina, 30 mm dietro; ~5 cm più in basso dell'high bar), front sui deltoidi anteriori all'altezza media della clavicola: i repere sono quelli descritti in letteratura (Glassbrook 2017, JSCR; Medicina 2026). L'altezza viene dai repere ossei, la profondità no: la sbarra si posa sulla pelle del dataset (BodyParts3D FJ2810, metà destra, fascia di ±24 cm) e affonda della percentuale scelta dello spessore dei tessuti sotto il contatto; la pelle è quella in piedi a braccia lungo i fianchi (non tiene conto di trapezi e deltoidi contratti né delle scapole addotte). Bilanciere e dischi secondo l'IPF Technical Rulebook 2026 (2.3–2.4): lunghezza 2,2 m, 1,31–1,32 m tra i collari, impugnatura 28–29 mm, manicotti 50–52 mm, bilanciere + collari 25 kg, tacche a 81 cm, dischi Ø ≤ 45 cm, ≥ 20 kg spessi ≤ 6 cm, ≤ 15 kg ≤ 3 cm, più pesanti all'interno; colori 25 rosso, 20 blu, 15 giallo; 25/20/15 kg Ø 45 cm, spessi 27/20/19 mm (Eleiko IPF); 10 kg Ø 325 mm verde, 5 kg Ø 228 mm bianco, 2,5 kg Ø 190 mm nero, 1,25 kg Ø 160 mm cromo (diametri XMARK e Strength Shop, colori Eleiko); collari e larghezza delle tacche stimati. Le braccia seguono il copione e restano tese: non impugnano il bilanciere (nel back squat spostano il baricentro di ~1 cm in avanti). <b>Equilibrio vincolato</b>: la correzione per portare il baricentro sul punto scelto si divide tra bacino, tronco, caviglia e braccia nelle proporzioni scelte; un compenso bloccato da un limite (es. caviglia a fine corsa) cede la sua quota agli altri.<br><br>
+    <b>Tessuti molli (in sviluppo, si accendono in Regole → Corpo e tessuti molli)</b>: <b>limite attuale</b>: sono solo ingombro geometrico. Tubi rigidi; oltre la compressione scelta c'è uno stop secco (il ginocchio non si flette oltre, il tronco smette di inclinarsi). Non calcolano forze di contatto, resistenza elastica, lo scarico del momento sul ginocchio né il rimbalzo in risalita, e non si deformano. Stiamo sviluppando la versione con resistenza elastica: forza in funzione della compenetrazione, tarata sulla curva forza–flessione di Zelle 2007. Coscia, gamba e addome sono "tubi" ricavati dalla pelle del dataset (BodyParts3D FJ2810): sezioni perpendicolari all'osso con il raggio della pelle in 24 direzioni. Le circonferenze della pelle del dataset (coscia 62 cm, polpaccio 41, vita 87) corrispondono a un uomo di ~80 kg secondo ANSUR II. Le circonferenze per peso, statura, sesso e percentile vengono dalle regressioni log-log su ANSUR II (US Army 2012, 4.082 uomini e 1.986 donne, dati pubblici, openlab.psu.edu/ansur2; R² 0,71–0,86); i tubi si allargano in proporzione (l'addome con circonferenza vita ai lati e profondità vita davanti). Contatto = compenetrazione tra i tubi; compressione = compenetrazione divisa per lo spessore dei tessuti dei due lati (raggio meno 15 mm di osso). Taratura sull'uomo mediano di 80 kg: contatto coscia–polpaccio da ~123° e blocco a ~149° con compressione massima 50%; confronto: Zelle 2007 (Clin Biomech, PubMed 17512647: nessun contatto sotto 130°, flessione massima in squat 151,8°, forza 34% del peso per gamba); in un altro studio l'inizio nei maschi è a ~121° (J Biomech 2017). Per ottenerlo si escludono gli ultimi 10 cm di coscia e i primi 8 cm di gamba vicino al ginocchio, e i 16 cm prossimali di coscia e gli ultimi 10 cm di addome vicino all'inguine (lì la pelle si piega con l'articolazione): scelte di taratura. Il contatto addome–coscia non ha dati per lo squat (Singh 2013, J Appl Biomech, PubMed 23183157: obesi seduti, forza ~10% del peso): è una stima geometrica tarata solo perché l'uomo mediano di 80 kg non tocchi prima di ~120° di anca. Con "fermano": oltre il blocco il ginocchio si flette meno e il tronco si raddrizza (l'addome segue i segmenti lombari: si cerca l'inclinazione più alta con compressione entro il massimo); se poi il baricentro non arriva al punto scelto, compare l'avviso dell'equilibrio. I volumi visibili non si schiacciano: dove si toccano si vedono compenetrati (con compressione 50% anche 5-9 cm in un addome grande). ANSUR II sono militari: oltre ~124 kg (uomini) è un'estrapolazione; non distingue muscolo e grasso, per questo ci sono i percentili di cosce e addome.<br><br>
     Limiti: le mesh non hanno cartilagini né menischi (spazi lasciati vuoti); spalla con ritmo scapolo-omerale fisso.<br><br>
     BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.<br>Laboratorio squat v0 di Lorenzo Di Maio (@dmax23), codice MIT: github.com/dmax23-it/laboratorio-squat. Se lo usi per video o reel, citami: mi fa piacere.`;
 
@@ -1598,7 +1908,7 @@
     centro: D.centro, R0, cfg, PRESET, chiavi: () => chiavi, vista, vistaSu, vistaVideo, vaiA, inPlay,
     modo: scegliModo, preset: (k, n) => { Object.assign(cfg[k], PRESET[n], { preset: n }); disegnaRegole(); rifai(); },
     imposta: (k, o) => { Object.assign(cfg[k], o, { preset: null }); disegnaRegole(); rifai(); },
-    get misure() { return IST.A.misure; }, barra0: (k, c = {}) => ['dx', 'sx'].map(s => BARRA[k](s, c).P.toArray()), centro: () => D.centro, mano0: () => ({ polso0: MANO.dx.polso0, dev0: MANO.dx.dev0, ang: MANO.dx.dita.map(d => d.riposo) }), scan: () => { IST.A._dbgScan = []; IST.A._th = {}; rifai(); const r = IST.A._dbgScan; IST.A._dbgScan = null; return r; }, posti: () => Object.fromEntries(Object.entries(IST.A.posti).map(([k, v]) => [k, v.toArray()])), misureB: () => IST.B.misure,
+    get misure() { return IST.A.misure; }, escl: o => { Object.assign(ESCL, o); IST.A._limT = null; rifai(); }, barra0: (k, c = {}) => ['dx', 'sx'].map(s => BARRA[k](s, c).P.toArray()), centro: () => D.centro, mano0: () => ({ polso0: MANO.dx.polso0, dev0: MANO.dx.dev0, ang: MANO.dx.dita.map(d => d.riposo) }), scan: () => { IST.A._dbgScan = []; IST.A._th = {}; rifai(); const r = IST.A._dbgScan; IST.A._dbgScan = null; return r; }, posti: () => Object.fromEntries(Object.entries(IST.A.posti).map(([k, v]) => [k, v.toArray()])), misureB: () => IST.B.misure,
     segmenti: () => Object.fromEntries(Object.entries(IST.A.SEG).map(([k, g]) => [k, g.children.map(m => m.userData.f)])),
     matrici: (k = 'A') => Object.fromEntries(Object.entries(IST[k].SEG).map(([n, g]) => [n, g.matrix.elements.slice()])),
   };

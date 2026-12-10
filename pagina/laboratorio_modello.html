@@ -126,6 +126,14 @@
     .cr button { height: 44px; margin-left: 6px; }
     .sw { right: 8px; top: auto; bottom: 66px; min-height: 40px !important; padding: 4px 10px 4px 6px; font-size: 12px; }
   }
+  #biblio { position: fixed; inset: 0; z-index: 50; background: #12151b; color: #e8e6e1; overflow-y: auto; display: none; padding: 20px max(16px, calc(50% - 380px)) 60px; font-size: 14px; line-height: 1.5; }
+  #biblio.aperta { display: block; }
+  #biblio h2 { font-size: 20px; margin: 0 0 6px; } #biblio h3 { font-size: 15px; margin: 22px 0 8px; color: #f2c94c; }
+  #biblio .fonte { border: 1px solid #2c3240; border-radius: 8px; padding: 8px 12px; margin: 8px 0; background: #181c24; }
+  #biblio .fonte p { margin: 3px 0; } #biblio .rif { font-weight: 600; }
+  #biblioChiudi { box-shadow: 0 0 0 10px #12151b; position: sticky; top: 0; float: right; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #3a4252; background: #222836; color: #fff; font-size: 14px; }
+  .biblioBtn { width: 100%; min-height: 44px; margin: 4px 0 10px; border-radius: 8px; border: 1px solid #3a4252; background: #222836; color: #fff; font-size: 13px; }
+  .notaRiga { font-size: 11.5px; line-height: 1.4; color: #c9c4b8; margin: 2px 0 10px; }
 </style>
 </head>
 <body>
@@ -176,11 +184,13 @@
     </details>
 
     <details class="fam" data-k="note"><summary>Note, fonti e licenze</summary>
+      <button id="biblioApri" class="biblioBtn">Bibliografia: tutte le fonti e a cosa servono</button>
       <div class="nota" id="note"></div>
     </details>
   </div>
 </div>
 
+<div id="biblio"><button id="biblioChiudi">Chiudi ✕</button><h2>Bibliografia</h2><p>Ogni fonte usata dal laboratorio: cosa dice, dove entra nel modello e quanto è affidabile.</p><div id="biblioTesto"></div></div>
 <script id="dati" type="application/json">/*DATI*/</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
