@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Laboratorio squat</title>
+<title>Laboratorio squat e stacco</title>
+<meta name="claude:search" content="Scheletro 3D interattivo che fa squat o stacco da terra regular (conventional deadlift). Si passa da un esercizio all'altro, si scrive il movimento come copione a righe, si regolano articolazioni, schiena, scapole, bilanciere e velocità, si salvano ed esportano copioni e preset. Due modelli sovrapposti o affiancati, sfondo scuro.">
 <meta name="claude:search" content="Visualizzatore 3D di uno scheletro umano che esegue uno squat, con due modelli a confronto sovrapposti o affiancati. Si scorre il tempo, si ruota la vista e si cambiano le regole articolari (ginocchio, caviglia, piede, bacino, limiti articolari) vedendo subito l'effetto e le misure degli angoli. Ossa BodyParts3D su sfondo scuro.">
 <style>
   :root { --bg: #14171c; --panel: #1d2128; --line: #2c323b; --text: #e7e9ec; --muted: #9aa3ad; --accent: #3d7cf5; }
@@ -32,7 +33,7 @@
   td { padding: 3px 0; } td:last-child { text-align: right; }
   #hud { position: absolute; left: 12px; top: 12px; background: rgba(20,23,28,.8); border: 1px solid var(--line);
     border-radius: 8px; padding: 8px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  #hud div { display: flex; gap: 14px; justify-content: space-between; }
+  #hud div { display: flex; gap: 14px; }
   #hud span { color: var(--muted); }
   #tempo { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; }
   #tempo input { flex: 1; }
@@ -71,6 +72,9 @@
   .A { color: #f2e6cd; } .B { color: #8fbaff; }
   td.oltre { color: #ff6b6b; font-weight: 600; } td.sez { padding-top: 8px; font-weight: 600; opacity: .8; }
   #misure td:nth-child(2), #misure td:nth-child(3) { text-align: right; width: 56px; }
+  #contributi { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  #contributi td { padding: 4px 2px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.08); } #contributi td:first-child { text-align: left; }
+  #contributi tr:first-child td, #contributi .base td { opacity: .65; } #contributi .tot td { font-weight: 700; }
   #hud { top: 48px; }
   .firma { margin-top: 6px; font-size: 12px; } .firma a { color: #8fbaff; }
   #avvisi { position: absolute; right: 12px; top: 48px; max-width: min(420px, 46%); max-height: 55%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
@@ -96,7 +100,7 @@
   details.sub2 { margin-top: 10px; } details.sub2 > summary { font-size: 12px; color: var(--muted); padding: 6px 0; }
   /* copione a tabella */
   #copTab { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
-  .cr { display: grid; grid-template-columns: 1.15fr repeat(4, 1fr) 30px; gap: 4px; align-items: center; border-radius: 6px; padding: 2px; }
+  .cr { display: grid; grid-template-columns: 1.15fr repeat(var(--nc, 4), 1fr) 30px; gap: 4px; align-items: center; border-radius: 6px; padding: 2px; }
   .cr.int { font-size: 11px; color: var(--muted); text-align: center; padding-bottom: 0; }
   .cr.sel { background: rgba(61,124,245,.22); outline: 1px solid var(--accent); }
   .cr input { width: 100%; min-width: 0; background: #262b33; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 4px;
@@ -121,7 +125,7 @@
     details.fam { margin-top: 10px; }
     details.fam > summary { padding: 14px 0 10px; font-size: 13px; }
     details.gr > summary { min-height: 44px; font-size: 14px; }
-    .cr { grid-template-columns: 1.15fr repeat(4, 1fr) 42px; }
+    .cr { grid-template-columns: 1.15fr repeat(var(--nc, 4), 1fr) 42px; }
     .cr input { font-size: 16px; padding: 4px 2px; min-height: 44px; }
     .cr button { height: 44px; margin-left: 6px; }
     .sw { right: 8px; top: auto; bottom: 66px; min-height: 40px !important; padding: 4px 10px 4px 6px; font-size: 12px; }
@@ -133,6 +137,14 @@
   #biblio .fonte p { margin: 3px 0; } #biblio .rif { font-weight: 600; }
   #biblioChiudi { box-shadow: 0 0 0 10px #12151b; position: sticky; top: 0; float: right; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #3a4252; background: #222836; color: #fff; font-size: 14px; }
   .biblioBtn { width: 100%; min-height: 44px; margin: 4px 0 10px; border-radius: 8px; border: 1px solid #3a4252; background: #222836; color: #fff; font-size: 13px; }
+  #esercizi { margin: 10px 0 12px; } #esercizi button { font-size: 15px; font-weight: 600; min-height: 44px; }
+  button.sicuro { background: #7a2f28; border-color: #b4483f; color: #fff; }
+  .salva { display: flex; gap: 6px; margin: 6px 0; } .salva input { flex: 1; min-width: 0; background: #262b33; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; }
+  .arch { display: flex; gap: 6px; margin: 4px 0; } .arch button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg { font-size: 12px; color: #9fd6a8; min-height: 1em; margin: 4px 0; } .msg.err { color: #f08a7a; }
+  #velT { width: auto !important; color: #f2c814 !important; } #velT:empty { display: none; }
+  .velRiga { display: flex; gap: 8px; align-items: center; } .velRiga input { flex: 1; min-width: 0; }
+  @media (max-width: 760px) { .salva input { font-size: 16px; min-height: 44px; } }
   .notaRiga { font-size: 11.5px; line-height: 1.4; color: #c9c4b8; margin: 2px 0 10px; }
 </style>
 </head>
@@ -144,10 +156,11 @@
     <div id="hud"></div>
     <button id="avvisiSw" class="sw on" title="Mostra o nascondi gli avvisi"><i></i>Avvisi<b></b></button>
     <div id="avvisi" style="display:none"></div>
-    <div id="tempo"><button id="play">Pausa</button><input id="scrub" type="range" min="0" max="5.5" step="0.01" value="0"><b id="t">0.00 s</b></div>
+    <div id="tempo"><button id="play">Pausa</button><input id="scrub" type="range" min="0" max="5.5" step="0.01" value="0"><b id="t">0.00 s</b><b id="velT"></b></div>
   </div>
   <div id="pannello">
-    <h1>Laboratorio squat</h1>
+    <h1>Laboratorio squat e stacco</h1>
+    <div class="schede" id="esercizi"><button data-e="squat">Squat</button><button data-e="stacco">Stacco</button></div>
     <div class="sub">Due modelli dello stesso scheletro (BodyParts3D 4.0) con regole diverse per le articolazioni. Stessi comandi, differenze visibili sovrapposte o affiancate.</div>
     <div class="sub firma">Versione 0, in sviluppo · di Lorenzo Di Maio (<a href="https://www.instagram.com/dmax23/" target="_blank" rel="noopener">@dmax23</a>) · <a href="https://github.com/dmax23-it/laboratorio-squat" target="_blank" rel="noopener">codice su GitHub</a>, consigli e aiuti benvenuti.<br>Modello didattico: diversi valori sono stime (vedi note in fondo). Non sostituisce una valutazione.</div>
 
@@ -157,18 +170,29 @@
       <div class="bottoni" id="viste"></div>
     </details>
 
+    <details class="fam" data-k="contributi" data-es="stacco"><summary>Quanto contribuiscono schiena e scapole</summary>
+      <table id="contributi"></table>
+      <p class="notaRiga">Differenza in partenza rispetto a schiena e scapole come in piedi. Anche = altezza del centro delle anche; Tronco = linea anche–T1 dalla verticale (meno = più verticale); Anca = femore sul bacino; Leva = distanza orizzontale sbarra–anca. Cosa resta uguale si sceglie in Regole → Schiena, scapole e testa.</p>
+    </details>
+
     <details class="fam" data-k="movimento"><summary>Movimento: copione e cursori</summary>
-      <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quegli angoli, in mezzo passa in modo graduale. Gradi; campo vuoto = stazione eretta. Tocca una riga per selezionarla: lo scheletro va a quel tempo e i cursori compaiono sotto la riga; tocca di nuovo un numero per scriverlo. La barretta gialla segna la divisione in cui si trova l'animazione.</div>
+      <div class="cursore"><label>Velocità di riproduzione<b id="velV"></b></label><div class="velRiga"><input id="vel" type="range" min="0.1" max="2" step="0.05" value="1"><button id="velUno" title="Velocità normale">1×</button></div></div>
+      <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quegli angoli, in mezzo passa in modo graduale. Gradi; campo vuoto = stazione eretta. <span data-es="stacco"><b>terra</b> nel ginocchio e nel tronco = partenza con la sbarra a terra, calcolata dal modello. Caviglia, braccia e sbarra sono calcolate.</span> Tocca una riga per selezionarla, tocca di nuovo un numero per scriverlo.</div>
       <div id="copTab"></div>
       <div class="bottoni" style="margin-top:8px">
         <button id="copQui">＋ Divisione al tempo attuale</button><button id="copFondo">＋ Divisione in fondo</button><button id="copReset">Ripristina il copione predefinito</button>
       </div>
       <div id="errore"></div>
+      <div class="sez">Tra una divisione e l'altra</div>
+      <div class="bottoni" id="passaggio"><button data-i="fermate">Si ferma a ogni divisione</button><button data-i="continua">Movimento continuo</button></div>
+      <div class="sez">Copioni salvati</div>
+      <div class="salva"><input id="copNome" placeholder="Nome del copione" maxlength="60" aria-label="Nome del copione"><button id="copSalva">Salva copione</button></div>
+      <div id="copLista"></div><div class="msg" id="copMsg"></div>
       <div class="sez" id="curTitolo">Cursori (uguali per A e B)</div>
       <div class="sub" id="curNota"></div>
       <div id="cursori"></div>
       <details class="sub2"><summary>Copione come testo (copia e incolla)</summary>
-        <div class="sub" style="margin:4px 0 6px">tempo | caviglia | ginocchio | tronco | braccia &nbsp;(<b>=</b> stazione eretta)</div>
+        <div class="sub" style="margin:4px 0 6px"><span id="colonne"></span> &nbsp;(<b>=</b> stazione eretta<span data-es="stacco">, <b>terra</b> = sbarra a terra</span>)</div>
         <textarea id="copione" spellcheck="false"></textarea>
       </details>
     </details>
@@ -176,7 +200,19 @@
     <details class="fam" data-k="regole"><summary>Regole del modello</summary>
       <div class="schede" id="schede"></div>
       <div class="bottoni" id="preset" style="margin-top:8px"></div>
+      <div class="sez">Preset salvati (regole del modello scelto sopra)</div>
+      <div class="salva"><input id="preNome" placeholder="Nome del preset" maxlength="60" aria-label="Nome del preset"><button id="preSalva">Salva preset</button></div>
+      <div id="preLista"></div><div class="msg" id="preMsg"></div>
       <div id="regole"></div>
+    </details>
+
+    <details class="fam" data-k="archivio"><summary>Archivio: esporta e importa</summary>
+      <div class="sub">Copioni e preset restano in questo browser, su questo dispositivo. Per spostarli sul telefono o mandarli a qualcuno esporta un file e importalo dall'altra parte. <span id="archConta"></span></div>
+      <div class="bottoni" style="margin-top:8px"><button id="archTutto">Esporta tutto</button><button id="archApri">Importa un file</button><input id="archFile" type="file" accept=".json,application/json" hidden></div>
+      <div class="sub" style="margin:10px 0 4px">Oppure col testo: copialo da qui, o incollalo e premi Importa.</div>
+      <textarea id="archTesto" spellcheck="false" aria-label="Testo da importare o copiare"></textarea>
+      <div class="bottoni" style="margin-top:6px"><button id="archCopia">Copia testo</button><button id="archIncolla">Importa il testo</button></div>
+      <div class="msg" id="archMsg"></div>
     </details>
 
     <details class="fam" data-k="misure"><summary>Misure (gamba destra)</summary>

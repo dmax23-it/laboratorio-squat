@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Laboratorio squat</title>
+<title>Laboratorio squat e stacco</title>
+<meta name="claude:search" content="Scheletro 3D interattivo che fa squat o stacco da terra regular (conventional deadlift). Si passa da un esercizio all'altro, si scrive il movimento come copione a righe, si regolano articolazioni, schiena, scapole, bilanciere e velocità, si salvano ed esportano copioni e preset. Due modelli sovrapposti o affiancati, sfondo scuro.">
 <meta name="claude:search" content="Visualizzatore 3D di uno scheletro umano che esegue uno squat, con due modelli a confronto sovrapposti o affiancati. Si scorre il tempo, si ruota la vista e si cambiano le regole articolari (ginocchio, caviglia, piede, bacino, limiti articolari) vedendo subito l'effetto e le misure degli angoli. Ossa BodyParts3D su sfondo scuro.">
 <style>
   :root { --bg: #14171c; --panel: #1d2128; --line: #2c323b; --text: #e7e9ec; --muted: #9aa3ad; --accent: #3d7cf5; }
@@ -32,7 +33,7 @@
   td { padding: 3px 0; } td:last-child { text-align: right; }
   #hud { position: absolute; left: 12px; top: 12px; background: rgba(20,23,28,.8); border: 1px solid var(--line);
     border-radius: 8px; padding: 8px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  #hud div { display: flex; gap: 14px; justify-content: space-between; }
+  #hud div { display: flex; gap: 14px; }
   #hud span { color: var(--muted); }
   #tempo { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; }
   #tempo input { flex: 1; }
@@ -71,6 +72,9 @@
   .A { color: #f2e6cd; } .B { color: #8fbaff; }
   td.oltre { color: #ff6b6b; font-weight: 600; } td.sez { padding-top: 8px; font-weight: 600; opacity: .8; }
   #misure td:nth-child(2), #misure td:nth-child(3) { text-align: right; width: 56px; }
+  #contributi { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  #contributi td { padding: 4px 2px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.08); } #contributi td:first-child { text-align: left; }
+  #contributi tr:first-child td, #contributi .base td { opacity: .65; } #contributi .tot td { font-weight: 700; }
   #hud { top: 48px; }
   .firma { margin-top: 6px; font-size: 12px; } .firma a { color: #8fbaff; }
   #avvisi { position: absolute; right: 12px; top: 48px; max-width: min(420px, 46%); max-height: 55%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
@@ -96,7 +100,7 @@
   details.sub2 { margin-top: 10px; } details.sub2 > summary { font-size: 12px; color: var(--muted); padding: 6px 0; }
   /* copione a tabella */
   #copTab { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
-  .cr { display: grid; grid-template-columns: 1.15fr repeat(4, 1fr) 30px; gap: 4px; align-items: center; border-radius: 6px; padding: 2px; }
+  .cr { display: grid; grid-template-columns: 1.15fr repeat(var(--nc, 4), 1fr) 30px; gap: 4px; align-items: center; border-radius: 6px; padding: 2px; }
   .cr.int { font-size: 11px; color: var(--muted); text-align: center; padding-bottom: 0; }
   .cr.sel { background: rgba(61,124,245,.22); outline: 1px solid var(--accent); }
   .cr input { width: 100%; min-width: 0; background: #262b33; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 4px;
@@ -121,7 +125,7 @@
     details.fam { margin-top: 10px; }
     details.fam > summary { padding: 14px 0 10px; font-size: 13px; }
     details.gr > summary { min-height: 44px; font-size: 14px; }
-    .cr { grid-template-columns: 1.15fr repeat(4, 1fr) 42px; }
+    .cr { grid-template-columns: 1.15fr repeat(var(--nc, 4), 1fr) 42px; }
     .cr input { font-size: 16px; padding: 4px 2px; min-height: 44px; }
     .cr button { height: 44px; margin-left: 6px; }
     .sw { right: 8px; top: auto; bottom: 66px; min-height: 40px !important; padding: 4px 10px 4px 6px; font-size: 12px; }
@@ -133,6 +137,14 @@
   #biblio .fonte p { margin: 3px 0; } #biblio .rif { font-weight: 600; }
   #biblioChiudi { box-shadow: 0 0 0 10px #12151b; position: sticky; top: 0; float: right; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #3a4252; background: #222836; color: #fff; font-size: 14px; }
   .biblioBtn { width: 100%; min-height: 44px; margin: 4px 0 10px; border-radius: 8px; border: 1px solid #3a4252; background: #222836; color: #fff; font-size: 13px; }
+  #esercizi { margin: 10px 0 12px; } #esercizi button { font-size: 15px; font-weight: 600; min-height: 44px; }
+  button.sicuro { background: #7a2f28; border-color: #b4483f; color: #fff; }
+  .salva { display: flex; gap: 6px; margin: 6px 0; } .salva input { flex: 1; min-width: 0; background: #262b33; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; }
+  .arch { display: flex; gap: 6px; margin: 4px 0; } .arch button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg { font-size: 12px; color: #9fd6a8; min-height: 1em; margin: 4px 0; } .msg.err { color: #f08a7a; }
+  #velT { width: auto !important; color: #f2c814 !important; } #velT:empty { display: none; }
+  .velRiga { display: flex; gap: 8px; align-items: center; } .velRiga input { flex: 1; min-width: 0; }
+  @media (max-width: 760px) { .salva input { font-size: 16px; min-height: 44px; } }
   .notaRiga { font-size: 11.5px; line-height: 1.4; color: #c9c4b8; margin: 2px 0 10px; }
 </style>
 </head>
@@ -144,10 +156,11 @@
     <div id="hud"></div>
     <button id="avvisiSw" class="sw on" title="Mostra o nascondi gli avvisi"><i></i>Avvisi<b></b></button>
     <div id="avvisi" style="display:none"></div>
-    <div id="tempo"><button id="play">Pausa</button><input id="scrub" type="range" min="0" max="5.5" step="0.01" value="0"><b id="t">0.00 s</b></div>
+    <div id="tempo"><button id="play">Pausa</button><input id="scrub" type="range" min="0" max="5.5" step="0.01" value="0"><b id="t">0.00 s</b><b id="velT"></b></div>
   </div>
   <div id="pannello">
-    <h1>Laboratorio squat</h1>
+    <h1>Laboratorio squat e stacco</h1>
+    <div class="schede" id="esercizi"><button data-e="squat">Squat</button><button data-e="stacco">Stacco</button></div>
     <div class="sub">Due modelli dello stesso scheletro (BodyParts3D 4.0) con regole diverse per le articolazioni. Stessi comandi, differenze visibili sovrapposte o affiancate.</div>
     <div class="sub firma">Versione 0, in sviluppo · di Lorenzo Di Maio (<a href="https://www.instagram.com/dmax23/" target="_blank" rel="noopener">@dmax23</a>) · <a href="https://github.com/dmax23-it/laboratorio-squat" target="_blank" rel="noopener">codice su GitHub</a>, consigli e aiuti benvenuti.<br>Modello didattico: diversi valori sono stime (vedi note in fondo). Non sostituisce una valutazione.</div>
 
@@ -157,18 +170,29 @@
       <div class="bottoni" id="viste"></div>
     </details>
 
+    <details class="fam" data-k="contributi" data-es="stacco"><summary>Quanto contribuiscono schiena e scapole</summary>
+      <table id="contributi"></table>
+      <p class="notaRiga">Differenza in partenza rispetto a schiena e scapole come in piedi. Anche = altezza del centro delle anche; Tronco = linea anche–T1 dalla verticale (meno = più verticale); Anca = femore sul bacino; Leva = distanza orizzontale sbarra–anca. Cosa resta uguale si sceglie in Regole → Schiena, scapole e testa.</p>
+    </details>
+
     <details class="fam" data-k="movimento"><summary>Movimento: copione e cursori</summary>
-      <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quegli angoli, in mezzo passa in modo graduale. Gradi; campo vuoto = stazione eretta. Tocca una riga per selezionarla: lo scheletro va a quel tempo e i cursori compaiono sotto la riga; tocca di nuovo un numero per scriverlo. La barretta gialla segna la divisione in cui si trova l'animazione.</div>
+      <div class="cursore"><label>Velocità di riproduzione<b id="velV"></b></label><div class="velRiga"><input id="vel" type="range" min="0.1" max="2" step="0.05" value="1"><button id="velUno" title="Velocità normale">1×</button></div></div>
+      <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quegli angoli, in mezzo passa in modo graduale. Gradi; campo vuoto = stazione eretta. <span data-es="stacco"><b>terra</b> nel ginocchio e nel tronco = partenza con la sbarra a terra, calcolata dal modello. Caviglia, braccia e sbarra sono calcolate.</span> Tocca una riga per selezionarla, tocca di nuovo un numero per scriverlo.</div>
       <div id="copTab"></div>
       <div class="bottoni" style="margin-top:8px">
         <button id="copQui">＋ Divisione al tempo attuale</button><button id="copFondo">＋ Divisione in fondo</button><button id="copReset">Ripristina il copione predefinito</button>
       </div>
       <div id="errore"></div>
+      <div class="sez">Tra una divisione e l'altra</div>
+      <div class="bottoni" id="passaggio"><button data-i="fermate">Si ferma a ogni divisione</button><button data-i="continua">Movimento continuo</button></div>
+      <div class="sez">Copioni salvati</div>
+      <div class="salva"><input id="copNome" placeholder="Nome del copione" maxlength="60" aria-label="Nome del copione"><button id="copSalva">Salva copione</button></div>
+      <div id="copLista"></div><div class="msg" id="copMsg"></div>
       <div class="sez" id="curTitolo">Cursori (uguali per A e B)</div>
       <div class="sub" id="curNota"></div>
       <div id="cursori"></div>
       <details class="sub2"><summary>Copione come testo (copia e incolla)</summary>
-        <div class="sub" style="margin:4px 0 6px">tempo | caviglia | ginocchio | tronco | braccia &nbsp;(<b>=</b> stazione eretta)</div>
+        <div class="sub" style="margin:4px 0 6px"><span id="colonne"></span> &nbsp;(<b>=</b> stazione eretta<span data-es="stacco">, <b>terra</b> = sbarra a terra</span>)</div>
         <textarea id="copione" spellcheck="false"></textarea>
       </details>
     </details>
@@ -176,7 +200,19 @@
     <details class="fam" data-k="regole"><summary>Regole del modello</summary>
       <div class="schede" id="schede"></div>
       <div class="bottoni" id="preset" style="margin-top:8px"></div>
+      <div class="sez">Preset salvati (regole del modello scelto sopra)</div>
+      <div class="salva"><input id="preNome" placeholder="Nome del preset" maxlength="60" aria-label="Nome del preset"><button id="preSalva">Salva preset</button></div>
+      <div id="preLista"></div><div class="msg" id="preMsg"></div>
       <div id="regole"></div>
+    </details>
+
+    <details class="fam" data-k="archivio"><summary>Archivio: esporta e importa</summary>
+      <div class="sub">Copioni e preset restano in questo browser, su questo dispositivo. Per spostarli sul telefono o mandarli a qualcuno esporta un file e importalo dall'altra parte. <span id="archConta"></span></div>
+      <div class="bottoni" style="margin-top:8px"><button id="archTutto">Esporta tutto</button><button id="archApri">Importa un file</button><input id="archFile" type="file" accept=".json,application/json" hidden></div>
+      <div class="sub" style="margin:10px 0 4px">Oppure col testo: copialo da qui, o incollalo e premi Importa.</div>
+      <textarea id="archTesto" spellcheck="false" aria-label="Testo da importare o copiare"></textarea>
+      <div class="bottoni" style="margin-top:6px"><button id="archCopia">Copia testo</button><button id="archIncolla">Importa il testo</button></div>
+      <div class="msg" id="archMsg"></div>
     </details>
 
     <details class="fam" data-k="misure"><summary>Misure (gamba destra)</summary>
@@ -195,7 +231,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
-// Laboratorio squat: due modelli (A e B) dello stesso scheletro con regole articolari diverse.
+// Laboratorio squat e stacco: due modelli (A e B) dello stesso scheletro con regole articolari diverse.
 // Tutto ciò che è costoso (contatti tra le mesh del ginocchio) è precalcolato in Python
 // (script/cinematica_articolare.py) su una griglia rollback x rotazione: qui si interpola.
 (() => {
@@ -263,6 +299,7 @@
 
   // ----- segmenti -----
   const LOMB = ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
+  const DORS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'];
   const CERVN = ['Atlas', 'Axis', 'Third cervical vertebra', 'Fourth cervical vertebra', 'Fifth cervical vertebra', 'Sixth cervical vertebra', 'Seventh cervical vertebra'];
   const DITA = ['thumb', 'index finger', 'middle finger', 'ring finger', 'little finger'], ORDN = ['first', 'second', 'third', 'fourth', 'fifth'];
   // segmenti delle dita: dito<i><j>_ con i = 0 pollice … 4 mignolo, j = 0, 1, 2 dal più prossimale (pollice: 1º metacarpo, falange prossimale, distale)
@@ -288,8 +325,10 @@
     if (n.includes('hip bone') || n === 'sacrum' || n.includes('coccy')) return 'bacino';
     const l = LOMB.findIndex(w => o.en === w + ' lumbar vertebra');
     if (l >= 0) return 'L' + (l + 1);
+    const d = DORS.findIndex(w => o.en === w + ' thoracic vertebra'); if (d >= 0) return 'T' + (d + 1);
+    if (/ rib$/.test(n)) return 'costole';                 // si deformano tra la loro vertebra e lo sterno
     const k = CERVN.indexOf(o.en); if (k >= 0) return 'C' + (k + 1);
-    if (/thoracic vertebra| rib$|sternum|manubrium|xiphoid|costal cartilage/.test(n)) return 'tronco';
+    if (/sternum|manubrium|xiphoid|costal cartilage/.test(n)) return 'tronco';      // "tronco" = sterno e cartilagini (porta clavicole e braccia)
     return 'testa';
   }
   const geo = [], bbox = {};
@@ -308,7 +347,13 @@
     }
     g.computeVertexNormals(); g.computeBoundingBox();
     bbox[o.en] = g.boundingBox.getCenter(new V3());
-    geo.push({ g, o, sn: segmento(o) });
+    const sn = segmento(o);
+    if (sn === 'costole') {      // pesi: dietro segue la vertebra (ossa 0-11 = T1-T12), davanti lo sterno (12); 11ª e 12ª sono libere
+      const r = DORS.findIndex(w => o.en.toLowerCase().includes(' ' + w.toLowerCase() + ' rib')), bb = g.boundingBox, ix = new Uint16Array(n * 4), we = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { let u = r >= 10 ? 0 : (pos[i * 3 + 2] - bb.min.z) / (bb.max.z - bb.min.z); u = u * u * (3 - 2 * u); ix[i * 4] = r; ix[i * 4 + 1] = 12; we[i * 4] = 1 - u; we[i * 4 + 1] = u; }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(ix, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(we, 4));
+    }
+    geo.push({ g, o, sn });
   }
   const colOsso = new THREE.Color('#e9dfcb').convertSRGBToLinear(), colCart = new THREE.Color('#a9c8d8').convertSRGBToLinear();
   const colB = new THREE.Color('#9cc2ff').convertSRGBToLinear();
@@ -319,15 +364,18 @@
     const mat = {
       osso: new THREE.MeshStandardMaterial({ color: colOsso, roughness: 0.62 }),
       cart: new THREE.MeshStandardMaterial({ color: colOsso, roughness: 0.62 }),
+      coste: new THREE.MeshStandardMaterial({ color: colOsso, roughness: 0.62, skinning: true }),
     };
+    const ossaCoste = Array.from({ length: 13 }, () => new THREE.Bone()), schel = new THREE.Skeleton(ossaCoste, ossaCoste.map(() => new M4()));
     const SEG = {};
     for (const { g, o, sn } of geo) {
-      const m = new THREE.Mesh(g, o.c === 'cartilagine' ? mat.cart : mat.osso);
+      const m = sn === 'costole' ? new THREE.SkinnedMesh(g, mat.coste) : new THREE.Mesh(g, o.c === 'cartilagine' ? mat.cart : mat.osso);
+      if (sn === 'costole') { m.bind(schel, new M4()); m.frustumCulled = false; }
       m.userData = o;
       if (!SEG[sn]) { SEG[sn] = new THREE.Group(); SEG[sn].matrixAutoUpdate = false; scene.add(SEG[sn]); }
       SEG[sn].add(m);
     }
-    return { nome, scene, luce, mat, SEG, misure: {}, posti: {} };
+    return { nome, scene, luce, mat, SEG, ossaCoste, misure: {}, posti: {} };
   }
   const IST = { A: istanza('A'), B: istanza('B') };
   const terra = Math.min(C.tallone_dx.y, C.tallone_sx.y, C.punta_dx.y, C.punta_sx.y);
@@ -362,7 +410,8 @@
     }
     const carico = new THREE.Group(); barra.add(carico);
     const matDisco = {};   // un materiale per colore, semitrasparente: i dischi non coprono le ossa
-    const dischi = { gruppo: carico, chiave: null, mat: col => matDisco[col] || (matDisco[col] = new THREE.MeshStandardMaterial({ color: col, metalness: 0.25, roughness: 0.55, transparent: true, opacity: col === 0x3c3c3c ? 0.85 : 0.55, depthWrite: false, emissive: col === 0x3c3c3c ? 0x222222 : 0x000000 })) };
+    const matBordo = {};
+    const dischi = { gruppo: carico, chiave: null, bordo: col => matBordo[col] || (matBordo[col] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, transparent: true, opacity: 0.8 })), mat: col => matDisco[col] || (matDisco[col] = new THREE.MeshStandardMaterial({ color: col, metalness: 0.25, roughness: 0.55, transparent: true, opacity: col === 0xc0c4ca ? 0.5 : 0.1, depthWrite: false, emissive: col === 0x3c3c3c ? 0x222222 : 0x000000 })) };
     for (const o of [sfera, linea, anello, meta, barra]) sc.add(o);
     ist.segni = { sfera, linea, anello, meta, barra, dischi };
   }
@@ -388,7 +437,8 @@
           let x = BIL.interno / 2;
           for (const d of pila) {
             const m = new THREE.Mesh(new THREE.CylinderGeometry(d.diam / 2, d.diam / 2, d.sp, 48), z.dischi.mat(d.col));
-            m.rotation.z = Math.PI / 2; m.position.x = sg * (x + d.sp / 2); g.add(m); x += d.sp;
+            m.rotation.z = Math.PI / 2; m.position.x = sg * (x + d.sp / 2); g.add(m);
+            const bordo = new THREE.Mesh(new THREE.TorusGeometry(d.diam / 2 - 3, 3, 8, 72), z.dischi.bordo(d.col)); bordo.rotation.y = Math.PI / 2; bordo.position.x = m.position.x; g.add(bordo); x += d.sp;
           }
           const col = new THREE.Mesh(new THREE.CylinderGeometry(BIL.collare.diam / 2, BIL.collare.diam / 2, BIL.collare.sp, 24), z.dischi.mat(0xc0c4ca));
           col.rotation.z = Math.PI / 2; col.position.x = sg * (x + BIL.collare.sp / 2); g.add(col);
@@ -527,15 +577,20 @@
     ['L3', cv[3].clone().add(cv[2]).multiplyScalar(0.5)],
     ['L2', cv[2].clone().add(cv[1]).multiplyScalar(0.5)],
     ['L1', cv[1].clone().add(cv[0]).multiplyScalar(0.5)],
-    ['tronco', cv[0].clone().multiplyScalar(1.5).sub(cv[1].clone().multiplyScalar(0.5))], // T12-L1
+    ['T12', cv[0].clone().multiplyScalar(1.5).sub(cv[1].clone().multiplyScalar(0.5))], // T12-L1
   ];
-
-  // collo: centro del corpo vertebrale ricavato dalla faccia anteriore, giunto a metà tra due corpi (come nella pagina dello stacco)
+  // dorsali e cervicali: centro del corpo vertebrale stimato dalla faccia anteriore, giunto a metà tra due corpi
   const corpo = (nome, prof) => { const P = []; for (const e of geo) if (e.o.en === nome) { const a = e.g.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - Mr.x) < 9) P.push([a.getY(i), a.getZ(i)]); }
     const zM = Math.max(...P.map(q => q[1])), Y = P.filter(q => q[1] > zM - prof).map(q => q[0]); return new V3(Mr.x, (Math.min(...Y) + Math.max(...Y)) / 2, zM - prof / 2); };
-  const cCerv = CERVN.map(w => corpo(w, w === 'Atlas' ? 10 : 15)), medio = (a, b) => a.clone().add(b).multiplyScalar(0.5);
-  const GCERV = [['C7', medio(corpo('First thoracic vertebra', 26), cCerv[6])]]; for (let i = 5; i >= 0; i--) GCERV.push(['C' + (i + 1), medio(cCerv[i + 1], cCerv[i])]);
+  const cDors = DORS.map(w => corpo(w + ' thoracic vertebra', 26)), cCerv = CERVN.map(w => corpo(w, w === 'Atlas' ? 10 : 15));
+  const medio = (a, b) => a.clone().add(b).multiplyScalar(0.5);
+  // quota di flessione per livello: più mobili i due livelli bassi (stima: Shoji 2025 trova che col carico cede soprattutto la dorsale bassa)
+  const GDORS = []; for (let i = 10; i >= 0; i--) GDORS.push(['T' + (i + 1), medio(cDors[i + 1], cDors[i]), i >= 9 ? 1.5 : 1]);
+  const SDORS = GDORS.reduce((t, g) => t + g[2], 0);
+  const GCERV = [['C7', medio(cDors[0], cCerv[6])]]; for (let i = 5; i >= 0; i--) GCERV.push(['C' + (i + 1), medio(cCerv[i + 1], cCerv[i])]);
   GCERV.push(['testa', cCerv[0].clone().add(new V3(0, 12, 0))]);
+  const STERNO = (bbox['Manubrium'] || C.T1).clone();
+
   const COLLO_MAX = { m: 57, f: 64 };      // estensione attiva del collo: 57,2 ± 9,9° uomini, 63,8 ± 9,6° donne (Zárate-Tejero 2023)
 
   // ----- baricentro: punti di repere a riposo e masse dei segmenti (de Leva 1996, J Biomech 29:1223) -----
@@ -582,7 +637,10 @@
   // posizione delle scapole e delle braccia per tipo di bilanciere (gradi della clavicola; stime, vedi note)
   // prot: + protrazione / − retrazione; elev: + elevazione; palmo: centro del palmo rispetto all'asse della sbarra (sistema del tronco);
   // gomito: direzione tipica del gomito (x verso l'esterno); presa: distanza tra gli indici sulla sbarra (mm); phi: elevazione dell'omero di partenza
+  const PRON_TERRA = 60;      // stacco: pronazione (mano prona) o supinazione (mano supinata) dell'avambraccio, stima entro gli 80° di escursione
   const SCAP = {
+    // stacco: braccia appese e tese, scapole portate un po' avanti dal carico (stime)
+    terra: { prot: 0, elev: -3, sPalmo: 0, gancio: { mcp: 55, x: 0.66 }, polso: 0, gomito: [0.6, 0, -0.8], presa: 460, phi: 60 },
     high: { prot: -15, elev: -8, sPalmo: 8, polso: -35, gomito: [0.35, -1, -0.45], presa: 600, phi: 60 },
     low: { prot: -25, elev: -10, sPalmo: 30, polso: -35, gomito: [0.4, -0.75, -0.75], presa: 750, phi: 45 },     // polso piegato verso il dorso (indicazione di Lorenzo), sbarra nel palmo, gomiti dietro
     front: { prot: 23, elev: 0, sPalmo: -25, polso: -75, dita: [0, 1, 2, 3, 4], gomito: [0.2, 0.1, 1], presa: 580, phi: 88 },     // front rack (foto di Lorenzo): mani appena fuori dalle spalle, sbarra sulle dita, polso verso il dorso, omero quasi orizzontale
@@ -664,14 +722,19 @@
   }
   // linea della sbarra nel sistema a riposo della mano e flessione delle dita fino al contatto (dipende solo da diametro,
   // compressione dei tessuti e punto d'appoggio: si calcola una volta e resta in memoria)
-  function presaMano(s, R, comp, sp, attive = [0, 1, 2, 3, 4], ob = 0) {    // attive: dita che avvolgono la sbarra; ob: sbarra in diagonale nel palmo (gradi, multipli di 5)
-    const h = MANO[s], key = R + '|' + comp + '|' + sp + '|' + attive.join('') + '|' + ob;
+  function presaMano(s, R, comp, sp, attive = [0, 1, 2, 3, 4], ob = 0, gancio = null) {    // attive: dita che avvolgono la sbarra; ob: sbarra in diagonale nel palmo (gradi, multipli di 5)
+    const h = MANO[s], key = R + '|' + comp + '|' + sp + '|' + attive.join('') + '|' + ob + '|' + (gancio ? gancio.mcp + ',' + gancio.x : '');
     if (h.cache[key]) return h.cache[key];
     // asse della sbarra nel sistema della mano: trasverso (e1) ruotato attorno alla normale del palmo di −ob
     const ax = ob ? h.e1.clone().applyAxisAngle(h.pal.clone().normalize(), -rad(ob)).normalize() : h.e1;
     const dist = (q, L) => { const v = q.clone().sub(L); return v.addScaledVector(ax, -v.dot(ax)).length(); };
     const tP = TESS.palmo * (1 - comp) + R;
     const Lp = h.Cm.clone().addScaledVector(h.pal, h.rTesta + tP).addScaledVector(h.u, -sp);   // sp > 0: prossimale alle teste dei metacarpi (nel palmo)
+    if (gancio) {      // stacco: la sbarra pende dalle dita, appoggiata sulla prima falange del medio (gancio.x della lunghezza) con la MCP flessa
+      const d = h.dita[2], dir = d.Cp[1].clone().sub(d.Cp[0]), len = dir.length(), rot = rotAttorno(d.a, gancio.mcp, new V3());
+      const dr = dir.normalize().applyMatrix4(rot), pr = h.pal.clone().normalize().applyMatrix4(rot); pr.addScaledVector(dr, -pr.dot(dr)).normalize();
+      Lp.copy(d.Cp[0]).addScaledVector(dr, gancio.x * len).addScaledVector(pr, 4.5 + d.tess[0] * (1 - comp) + R);
+    }
     // il palmo (metacarpi) non deve entrare nella sbarra + tessuti
     let pen = 0; for (const q of h.palmoP) pen = Math.max(pen, tP - dist(q, Lp));
     if (pen > 0) Lp.addScaledVector(h.pal, pen);
@@ -723,6 +786,16 @@
     let wfE = d1.clone().negate().addScaledVector(f1, f1.dot(d1)); wfE = wfE.length() > 0.05 ? wfE.normalize() : n.clone().negate();
     return { E, Wr, d1, f1, w1, wfE, flex: deg(d1.angleTo(f1)), manca: d0 - d };
   }
+  // stacco: gomito esteso e avambraccio a pronT gradi dalla neutra. Il braccio è un corpo rigido: si allinea spalla–polso e si gira su quella linea finché il palmo è quello della mano
+  function braccioTeso(s, S, W, nPal, pronT) {
+    const g = L[s], h = MANO[s], a = g.asseG, ro = (s === 'dx' ? 1 : -1) * (h.pron0 - pronT), Mro = rotAttorno(g.asseA, ro, g.testaR);
+    const v0 = h.W0.clone().applyMatrix4(Mro).sub(g.E).normalize(), k0 = a.dot(g.d0) * a.dot(v0);
+    const fi = Math.atan2(g.d0.dot(new V3().crossVectors(a, v0)), g.d0.dot(v0) - k0);      // estensione: avambraccio il più possibile in linea con l'omero (resta il valgo fisiologico)
+    const Mu0 = rotAttorno(a, deg(fi), g.E), Mr0 = Mu0.clone().multiply(Mro), c0 = h.W0.clone().applyMatrix4(Mr0).sub(g.S), portata = c0.length(); c0.divideScalar(portata);
+    const u = W.clone().sub(S), dist = u.length(); u.divideScalar(dist);
+    const Mo = rigido(base3(c0, h.palAv.clone().applyMatrix4(new M4().extractRotation(Mr0))), base3(u, nPal), g.S, S), Mra = Mo.clone().multiply(Mr0), E = g.E.clone().applyMatrix4(Mo);
+    return { Mo, Mu: Mo.clone().multiply(Mu0), Mra, ro, pron: pronT, portata, manca: dist - portata, E, d1: E.clone().sub(S).normalize(), f1: h.W0.clone().applyMatrix4(Mra).sub(E).normalize() };
+  }
   // omero, ulna e radio: l'omero ruota sul suo asse finché la cerniera del gomito porta l'avambraccio sulla mano, l'ulna segue solo
   // la flessione, il radio (con la mano) ruota attorno all'ulna di ro gradi finché il suo lato palmare è quello del palmo.
   // Ruotando, il polso si sposta attorno alla testa dell'ulna: la distanza gomito–polso cambia e il gomito si ricalcola.
@@ -771,7 +844,7 @@
       for (const s of arto ? ['dx', 'sx'] : [null]) {
         const pt = n => s ? (RP[n + '_' + s] || L[s][n] || C[n + '_' + s]) : RP[n];
         const P = pt(a).clone().lerp(pt(b), k);
-        const seg = !s ? (nome === 'testa' ? 'testa' : nome === 'tronco alto' ? 'tronco' : segTronco(P.y))
+        const seg = !s ? (nome === 'testa' ? 'testa' : nome === 'tronco alto' ? 'T6' : segTronco(P.y))
           : nome === 'coscia' ? 'coscia_' + s : nome === 'gamba' ? 'gamba_' + s : nome === 'piede' ? 'piede_' + s : nome === 'braccio' ? 'braccio_' + s : nome === 'mano' ? 'mano_' + s : 'ulna_' + s;
         out.push({ nome, s, m, P, seg });
       }
@@ -1012,6 +1085,47 @@
     for (const tr of TM.addome.tratti) add(tr.seg, geoTubo(TM.addome, sc.add, tr.i0, Math.min(tr.i1 + 1, TM.addome.r.length - 1)));
   }
 
+  // ----- stacco: profilo anteriore della gamba e altezza della sbarra a terra -----
+  const COMP_COSCIA = 0.2;     // la sbarra affonda nel quadricipite del 20% dello spessore (stima)
+  const PELLE_ROTULA = 6;      // mm di pelle e borsa davanti alla rotula (stima)
+  const cacheLinee = {};
+  const rotulaP = (() => { const P = []; for (const m of IST.A.SEG.rotula_dx.children) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) P.push(new V3().fromBufferAttribute(a, i)); } return P; })();
+  function lineeGamba(c) {      // generatrici anteriori dei tubi di pelle (coordinate a riposo, gamba destra: la sinistra è speculare)
+    const ch = [c.sesso, c.pesoKg, c.percCosce].join('|'); if (cacheLinee[ch]) return cacheLinee[ch];
+    const sc = scalaTessuti(c), out = [];
+    for (const [seg, tb, k] of [['gamba_dx', TM.gamba.dx, sc.gamba], ['coscia_dx', TM.coscia.dx, sc.coscia]])
+      for (let j = 0; j < TM.NA; j++) { const a = j * 2 * Math.PI / TM.NA; if (Math.cos(a) < 0) continue;
+        out.push({ seg, P: tb.t.map((t, i) => { let r = tb.r[i][j] * k; if (seg === 'coscia_dx') r -= COMP_COSCIA * Math.max(0, r - OSSO); return tb.A.clone().addScaledVector(tb.n, t).addScaledVector(tb.e1, r * Math.cos(a)).addScaledVector(tb.e2, r * Math.sin(a)); }) }); }
+    return (cacheLinee[ch] = out);
+  }
+  const PY = 4, NY = 300;      // profilo campionato ogni 4 mm da terra
+  function profiloGambe(SEG, c, R) {      // y → z dell'asse della sbarra quando sfiora la gamba
+    const pr = new Float64Array(NY).fill(-1e9), v = new V3(), w = new V3();
+    for (const l of lineeGamba(c)) {
+      const M = SEG[l.seg].matrix; v.copy(l.P[0]).applyMatrix4(M);
+      for (let i = 1; i < l.P.length; i++) {
+        w.copy(l.P[i]).applyMatrix4(M);
+        const a = v.y < w.y ? v : w, b = v.y < w.y ? w : v, i0 = Math.max(0, Math.ceil((a.y - terra) / PY)), i1 = Math.min(NY - 1, Math.floor((b.y - terra) / PY));
+        for (let k = i0; k <= i1; k++) { const u = (terra + k * PY - a.y) / Math.max(1e-6, b.y - a.y), z = a.z + (b.z - a.z) * u; if (z > pr[k]) pr[k] = z; }
+        v.copy(w);
+      }
+    }
+    const Mr2 = SEG.rotula_dx.matrix;
+    for (const q of rotulaP) { v.copy(q).applyMatrix4(Mr2); const k = Math.round((v.y - terra) / PY); for (let j = -1; j <= 1; j++) if (k + j >= 0 && k + j < NY && v.z + PELLE_ROTULA > pr[k + j]) pr[k + j] = v.z + PELLE_ROTULA; }
+    // i vuoti tra coscia, rotula e gamba si chiudono in linea retta
+    let u = -1; for (let k = 0; k < NY; k++) if (pr[k] > -1e8) { if (u >= 0 && k - u > 1) for (let j = u + 1; j < k; j++) pr[j] = pr[u] + (pr[k] - pr[u]) * (j - u) / (k - u); u = k; }
+    const ult = u; for (let k = ult + 1; k < NY; k++) pr[k] = pr[ult];
+    const tocca = y => { let z = -1e9; const k0 = (y - terra) / PY, n = Math.ceil(R / PY);
+      for (let k = Math.floor(k0) - n; k <= k0 + n + 1; k++) { if (k < 0 || k >= NY) continue; const d = (k - k0) * PY; if (Math.abs(d) < R) z = Math.max(z, pr[k] + Math.sqrt(R * R - d * d)); }
+      return z; };
+    // la sbarra non segue gli incavi e non fa spigoli: corda tesa tra i punti sporgenti entro ±10 cm, poi media pesata
+    const PS = 10, NS = Math.ceil(NY * PY / PS), zt = Array.from({ length: NS }, (_, i) => tocca(terra + i * PS)), N = 10, teso = zt.slice();
+    for (let i = 0; i < NS; i++) for (let a = 1; a <= N; a++) for (let b = 1; b <= N; b++) if (i - a >= 0 && i + b < NS) teso[i] = Math.max(teso[i], (zt[i - a] * b + zt[i + b] * a) / (a + b));
+    profiloGambe.dbg = { zt, teso }; const lis = teso.map((_, i) => { let v = 0, w = 0; for (let k = -6; k <= 6; k++) { const q = Math.exp(-k * k / 18); v += q * teso[clamp(i + k, 0, NS - 1)]; w += q; } return Math.max(v / w, zt[i] - 3); });
+    return y => { const u = clamp((y - terra) / PS, 0, NS - 1.001), i = Math.floor(u); return lis[i] + (lis[i + 1] - lis[i]) * (u - i); };
+  }
+  const altezzaTerra = c => {      // asse della sbarra col bilanciere a terra: raggio del disco più grande
+    const lato = (c.caricoKg - BIL.massa) / 2, d = DISCHI.find(x => lato >= x.kg - 1e-6); return terra + (d ? d.diam : 2 * 37) / 2; };
   const DELT = { osso: 25, tessuti: 25 };       // mm sopra il centro della spalla con l'omero orizzontale: testa dell'omero e deltoide (misurati su osso e pelle BodyParts3D)
   const spallaFront = (s, c) => {                    // centro della spalla nel front rack (omero a 90°), sistema del tronco a riposo: stessi passaggi di cingolo()
     const g = L[s], st = SCAP.front, d = s === 'dx', el = st.elev + 0.05 * 90, prot = c.protFront ?? st.prot;
@@ -1029,7 +1143,7 @@
     for (const q of MASSE[c.sesso]) { tot.addScaledVector(q.P.clone().applyMatrix4(SEG[q.seg].matrix), q.m * M); mt += q.m * M; }
     let barra = null;
     if (c.bilanciere !== 'nessuno') {
-      const b = ['dx', 'sx'].map(s => { const r = BARRA[c.bilanciere](s, c); return r.P.clone().applyMatrix4(SEG[r.seg].matrix); });
+      const b = c.bilanciere === 'terra' ? [ist._barra, ist._barra] : ['dx', 'sx'].map(s => { const r = BARRA[c.bilanciere](s, c); return r.P.clone().applyMatrix4(SEG[r.seg].matrix); });
       barra = b[0].clone().add(b[1]).multiplyScalar(0.5); barra.x = Mr.x;
       tot.addScaledVector(barra, c.caricoKg); mt += c.caricoKg;
     }
@@ -1063,13 +1177,36 @@
     : c.limiti === 'personalizzati' ? c['lim_' + k] : null;
   const LIM0 = Object.fromEntries(LIMITI.map(l => ['lim_' + l.k, l.pas]));
 
-  const BAR0 = { testa: 60, protFront: 23, molli: 'no', percCosce: 50, percAddome: 50, tessuti: 'blocca', compMolli: 50, volumi: 'no', sesso: 'm', pesoKg: 80, bilanciere: 'nessuno', caricoKg: 100, presa: 0, sbarraMm: 29, compTess: 20, equilibrio: 'libero', puntoPiede: 45, wBacino: 30, wTronco: 60, wCaviglia: 10, wBraccia: 0 };
-  const PRESET = {
-    'Rigido': { ...BAR0, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
-    'Versione 4': { ...BAR0, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 1, rotazione: 0, astragalo: 'cupola', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
-    'Realistico': { ...BAR0, limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 15, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
+  const BAR_SQ = { testa: 60, protFront: 23, molli: 'no', percCosce: 50, percAddome: 50, tessuti: 'blocca', compMolli: 50, volumi: 'no', sesso: 'm', pesoKg: 80, bilanciere: 'nessuno', caricoKg: 100, presa: 0, sbarraMm: 29, compTess: 20, equilibrio: 'libero', puntoPiede: 45, wBacino: 30, wTronco: 60, wCaviglia: 10, wBraccia: 0 };
+  const BAR0 = { molli: 'no', percCosce: 50, percAddome: 50, tessuti: 'blocca', compMolli: 50, volumi: 'no', sesso: 'm', pesoKg: 80, bilanciere: 'terra', presaTipo: 'prona', caricoKg: 185, presa: 0, sbarraMm: 29, compTess: 45, equilibrio: 'vincolato', puntoPiede: 50, wBacino: 30, wTronco: 60, wCaviglia: 10, wBraccia: 0 };
+  // correzioni [rotazione, inclinazione] in gradi: polinomio in scapole (p), dorsale (d) e rotazione verso l'alto (r), adattato alle distanze scapola–coste sulle mesh
+  const APP = [[-0.994, 0.252, 3.934, -1.877, -1.258], [0.978, -0.694, -2.362, 0.773, 0.735]];
+  function appoggioScapola(prot, tau, ruot) {
+    if (!APP) return [0, 0];
+    const p = prot / 10, d = tau / 10, r = ruot / 10, b = [p, d, r, p * p, p * d];
+    return APP.map(k => b.reduce((t, x, i) => t + x * k[i], 0));
+  }
+  // distanza margine mediale–linea mediana (mm, misurata sulle mesh) ogni 5° da −20° a +25°
+  const MARG = [37, 49, 60, 72, 82, 90, 97, 101, 104, 103], margineScapola = v => { const u = clamp((v + 20) / 5, 0, 8.999), i = Math.floor(u); return MARG[i] + (MARG[i + 1] - MARG[i]) * (u - i); };
+  // curve in partenza: gradi rispetto alla stazione eretta (+ flessione). "leggera": ogni curva trascina l'altra di una quota
+  const curve = c => { const k = c.influenza === 'leggera' ? c.trascina / 100 : 0; return { lombare: c.retro + k * c.dorso, dorsale: c.dorso + k * c.retro }; };
+  const STACCO0 = { limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 320, extrarot: 14,
+    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco' };
+  const PRESETS = {
+    squat: {
+      'Rigido': { ...BAR_SQ, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
+      'Versione 4': { ...BAR_SQ, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 1, rotazione: 0, astragalo: 'cupola', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
+      'Realistico': { ...BAR_SQ, limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 15, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
+    },
+    stacco: {
+      'Curve come in piedi': { ...BAR0, ...STACCO0, retro: 0, dorso: 0, scapole: 0 },
+      'Agonisti (70%)': { ...BAR0, ...STACCO0, retro: 33, dorso: 0, scapole: 0 },
+      'Dorso arrotondato': { ...BAR0, ...STACCO0, retro: 33, dorso: 25, scapole: 20 },
+    },
   };
-  const cfg = { A: { ...PRESET['Realistico'], preset: 'Realistico' }, B: { ...PRESET['Rigido'], preset: 'Rigido' } };
+  let PRESET = PRESETS.squat;
+  const daPreset = (e, n) => ({ ...PRESETS[e][n], preset: n });
+  const cfg = { A: daPreset('squat', 'Realistico'), B: daPreset('squat', 'Rigido') };      // regole dei due modelli, dell'esercizio attivo
 
   function piede(g, s, c) {
     const phi = (s === 'dx' ? -1 : 1) * rad(c.extrarot - g.psi0);
@@ -1348,20 +1485,46 @@
     const trR = C.T1.clone().sub(Mr).applyMatrix4(new M4().extractRotation(Mt)).normalize();
     const ancaRigida = s => deg(trR.angleTo(gam[s].H.clone().sub(gam[s].K).normalize()));
     const phi0 = (ancaRigida('dx') + ancaRigida('sx')) / 2;
-    const xr = clamp((phi0 - c.retroInizio) / Math.max(1, c.retroPiena - c.retroInizio), 0, 1);
-    const rho = c.retro * xr * xr * (3 - 2 * xr);
-    const Mb = Mt.clone().multiply(rotAttorno(XAX, -rho, Mr));
-    SEG.bacino.matrix.copy(Mb);
-    let Mv = Mb;
-    for (const [nome, cg] of GIUNTI) {
-      Mv = Mv.clone().multiply(rotAttorno(XAX, rho / GIUNTI.length, cg));
-      SEG[nome].matrix.copy(Mv);
+    const stacco = c.bilanciere === 'terra';
+    let xr, rho, tau = 0, collo = 0, Mb, Mtor;
+    if (!stacco) {
+      xr = clamp((phi0 - c.retroInizio) / Math.max(1, c.retroPiena - c.retroInizio), 0, 1);
+      rho = c.retro * xr * xr * (3 - 2 * xr);
+      Mb = Mt.clone().multiply(rotAttorno(XAX, -rho, Mr));
+      SEG.bacino.matrix.copy(Mb);
+      Mtor = Mb;
+      for (const [nome, cg] of GIUNTI) { Mtor = Mtor.clone().multiply(rotAttorno(XAX, rho / GIUNTI.length, cg)); SEG[nome].matrix.copy(Mtor); }
+      // torace, collo e testa rigidi: stesso orientamento comandato, spostati dalla catena lombare
+      for (const [nome] of GDORS) SEG[nome].matrix.copy(Mtor);
+      // testa: il collo si estende di una parte dell'inclinazione del torace, al massimo COLLO_MAX
+      const vT = new V3(0, 1, 0).transformDirection(Mtor); collo = clamp(deg(Math.atan2(vT.z, vT.y)) * (c.testa ?? 0) / 100, 0, COLLO_MAX[c.sesso] || COLLO_MAX.m);
+      let Mc7 = Mtor; for (const [nome, cg] of GCERV) { Mc7 = Mc7.clone().multiply(rotAttorno(XAX, -collo / GCERV.length, cg)); SEG[nome].matrix.copy(Mc7); }
+      SEG.tronco.matrix.copy(Mtor); SEG.costole.matrix.identity();
+      if (ist.ossaCoste) for (const o of ist.ossaCoste) o.matrixWorld.copy(Mtor);
+    } else {
+      // quota delle curve in questo momento: piena in partenza, zero in chiusura (petto fuori, spalle indietro)
+      xr = clamp((phi0 - c.retroInizio) / Math.max(1, c.retroPiena - c.retroInizio), 0, 1); xr = xr * xr * (3 - 2 * xr);
+      const cu = curve(c); rho = cu.lombare * xr; tau = cu.dorsale * xr;
+      // "tronco" = inclinazione della linea anche–T1: la colonna si piega e poi ruota tutta sulle anche finché quella linea è dove dice il copione
+      const catena = Mt0 => {
+        const out = { bacino: Mt0.clone() }; let Mv = Mt0.clone();
+        for (const [nome, cg] of GIUNTI) out[nome] = Mv = Mv.clone().multiply(rotAttorno(XAX, rho / GIUNTI.length, cg));
+        for (const [nome, cg, w] of GDORS) out[nome] = Mv = Mv.clone().multiply(rotAttorno(XAX, tau * w / SDORS, cg));
+        return out;
+      };
+      const Mhip = Mr.clone().applyMatrix4(Mt), t1p = C.T1.clone().applyMatrix4(catena(Mt).T1).sub(Mhip), t1v = C.T1.clone().applyMatrix4(Mt).sub(Mhip);
+      Mb = rotAttorno(XAX, deg(sag(t1v) - sag(t1p)), Mhip).multiply(Mt); const col = catena(Mb);
+      for (const k in col) SEG[k].matrix.copy(col[k]);
+      // sterno: segue in media le prime 7 vertebre dorsali (le coste vere)
+      const inclV = M => deg(sag(new V3(0, 1, 0).transformDirection(M)));
+      let aS = 0; const pS = new V3(); for (let i = 1; i <= 7; i++) { aS += inclV(col['T' + i]) / 7; pS.addScaledVector(STERNO.clone().applyMatrix4(col['T' + i]), 1 / 7); }
+      Mtor = new M4().makeTranslation(pS.x, pS.y, pS.z).multiply(new M4().makeRotationX(rad(aS))).multiply(new M4().makeTranslation(-STERNO.x, -STERNO.y, -STERNO.z));
+      SEG.tronco.matrix.copy(Mtor); SEG.costole.matrix.identity();
+      if (ist.ossaCoste) { for (let i = 0; i < 12; i++) ist.ossaCoste[i].matrixWorld.copy(col['T' + (i + 1)]); ist.ossaCoste[12].matrixWorld.copy(Mtor); }
+      // testa: il collo si estende di una parte dell'inclinazione di T1, al massimo COLLO_MAX
+      collo = clamp(inclV(col.T1) * (c.testa ?? 0) / 100, 0, COLLO_MAX[c.sesso] || COLLO_MAX.m);
+      let Mc7 = col.T1; for (const [nome, cg] of GCERV) { Mc7 = Mc7.clone().multiply(rotAttorno(XAX, -collo / GCERV.length, cg)); SEG[nome].matrix.copy(Mc7); }
     }
-    const Mtor = Mv;          // torace: stesso orientamento comandato, spostato dalla catena lombare
-    // testa: il collo si estende di una parte dell'inclinazione del torace, al massimo COLLO_MAX
-    const vT = new V3(0, 1, 0).transformDirection(Mtor), collo = clamp(deg(Math.atan2(vT.z, vT.y)) * (c.testa ?? 0) / 100, 0, COLLO_MAX[c.sesso] || COLLO_MAX.m);
-    { let Mc7 = Mtor; for (const [nome, cg] of GCERV) { Mc7 = Mc7.clone().multiply(rotAttorno(XAX, -collo / GCERV.length, cg)); SEG[nome].matrix.copy(Mc7); } }
-    misure.collo = collo;
     const giu = new V3(0, -1, 0).applyMatrix4(new M4().extractRotation(Mtor));
 
     // --- braccia e cingolo scapolare ---
@@ -1371,9 +1534,13 @@
     const stile = c.bilanciere !== 'nessuno' ? SCAP[c.bilanciere] : null;
     const cingolo = (s, phi) => {
       const g = L[s], dx = s === 'dx', ruot = 0.4 * Math.max(0, phi - 30);
-      const elev = stile ? stile.elev + 0.05 * phi : 0.1 * phi, prot = c.bilanciere === 'front' ? c.protFront ?? stile.prot : stile ? stile.prot : 0;
+      const elev = stile ? stile.elev + 0.05 * phi + (stacco && ist._elv ? ist._elv[s] : 0) : 0.1 * phi, prot = c.bilanciere === 'terra' ? c.scapole * xr : c.bilanciere === 'front' ? c.protFront ?? stile.prot : stile ? stile.prot : 0;
       const Mc = Mtor.clone().multiply(rotAttorno(UP, dx ? prot : -prot, g.SC)).multiply(rotAttorno(new V3(0, 0, 1), dx ? -elev : elev, g.SC));
-      const Ms = Mc.clone().multiply(rotAttorno(g.nScap, ruot, g.AC));
+      let Ms = Mc.clone().multiply(rotAttorno(g.nScap, ruot, g.AC));
+      if (c.bilanciere === 'terra') {      // la scapola scorre sul torace: rotazione e inclinazione sull'acromion-claveare che la tengono appoggiata alle coste
+        const [w, t] = appoggioScapola(prot, tau, ruot), O = g.AC.clone().applyMatrix4(Mc).applyMatrix4(Mtor.clone().invert());
+        Ms = Mtor.clone().multiply(rotAttorno(UP, dx ? w : -w, O)).multiply(rotAttorno(XAX, t, O)).multiply(Mtor.clone().invert()).multiply(Ms);
+      }
       SEG['clavicola_' + s].matrix.copy(Mc); SEG['scapola_' + s].matrix.copy(Ms);
       return { Mc, Ms, ruot, prot, elev, S: g.S.clone().applyMatrix4(Ms) };
     };
@@ -1393,6 +1560,56 @@
         posti['spalla_' + s] = S;
         gam[s].spalla = phi; gam[s].scapola = ruot; gam[s].gomito = 0; gam[s].presa = 0; gam[s].prot = 0; gam[s].polso = undefined;
       }
+    } else if (c.bilanciere === 'terra') {
+      // stacco: braccia tese e appese. L'altezza della sbarra è quella a cui arrivano le mani; avanti-indietro la sbarra sfiora la gamba.
+      const presa = (c.presa > 0 ? c.presa : stile.presa) / 2, R = (c.sbarraMm || 29) / 2, comp = (c.compTess ?? 20) / 100;
+      const zG = profiloGambe(SEG, c, R);
+      ist._phi = ist._phi || { dx: stile.phi, sx: stile.phi }; ist._fb = ist._fb || { dx: new V3(0, -1, 0), sx: new V3(0, -1, 0) };
+      ist._elv = ist._elv || { dx: 0, sx: 0 };      // presa mista: il braccio supinato è più lungo di qualche mm, la differenza la assorbono le spalle (1-2°)
+      let y = ist._barra ? ist._barra.y : C.S_dx ? C.S_dx.y - 600 : terra + 600, fin = null, cg;
+      for (let pass = 0; pass < 14; pass++) {
+        cg = { dx: cingolo('dx', ist._phi.dx), sx: cingolo('sx', ist._phi.sx) };
+        const z = zG(y); let err = 0; fin = {};
+        for (const s of ['dx', 'sx']) {
+          const g = L[s], h = MANO[s], lat = s === 'dx' ? -1 : 1, sgn = s === 'dx' ? 1 : -1, S = cg[s].S;
+          const sup = c.presaTipo === 'mista' && s === 'sx';                       // presa mista: mano sinistra supinata (palmo avanti)
+          const bm = new V3(-lat * (sup ? -1 : 1), 0, 0), u = ist._fb[s];           // bm: lungo la sbarra verso il pollice; u: mano in linea con l'avambraccio
+          const e = bm.clone().addScaledVector(u, -bm.dot(u)).normalize();
+          const Rq = new M4().makeBasis(e, u, new V3().crossVectors(e, u)).multiply(new M4().makeBasis(h.e1, h.u, h.n).transpose());
+          const ax = bm.clone().applyMatrix4(Rq.clone().transpose()), pal = h.pal.clone().normalize();
+          const ob = -deg(Math.atan2(new V3().crossVectors(h.e1, ax).dot(pal), h.e1.dot(ax)));
+          ist._ob = ist._ob || {}; if (ist._ob[s] === undefined || Math.abs(ob - ist._ob[s]) > 4) ist._ob[s] = clamp(Math.round(ob / 5) * 5, -35, 35);      // isteresi: niente salti avanti e indietro
+          const ph = presaMano(s, R, comp, 0, undefined, ist._ob[s], stile.gancio);
+          const di = h.dita[1], Mi = new M4(), qi = new V3();
+          for (let j = 0; j < 3; j++) { qi.add(di.Cp[j].clone().applyMatrix4(Mi)); Mi.multiply(rotAttorno(di.a, ph.ang[1].a[j], di.Cp[j])); }
+          qi.multiplyScalar(1 / 3).sub(ph.Lp);
+          const P0 = new V3(Mr.x + lat * presa - qi.clone().applyMatrix4(Rq).x, y, z);
+          const Mh = new M4().makeTranslation(P0.x, P0.y, P0.z).multiply(Rq).multiply(new M4().makeTranslation(-ph.Lp.x, -ph.Lp.y, -ph.Lp.z));
+          const W = h.W0.clone().applyMatrix4(Mh), k = braccioTeso(s, S, W, h.pal.clone().applyMatrix4(Rq), sup ? -PRON_TERRA : PRON_TERRA);
+          const dy = (W.distanceTo(S) - k.portata) / Math.max(0.5, (S.y - W.y) / W.distanceTo(S)); err += dy / 2;
+          fin[s] = { k, Mh, P0, ph, Rq, S, W, qi, sgn, h, g };
+          ist._fb[s] = k.f1.clone(); ist._phi[s] = deg(k.d1.angleTo(giu));
+        }
+        ist._barra = new V3(Mr.x, y, z);
+        const dif = (fin.dx.k.manca - fin.sx.k.manca) / 2;
+        if (Math.abs(err) < 0.15 && Math.abs(dif) < 0.15 && pass > 1) break;
+        ist._elv.dx = clamp(ist._elv.dx - dif / 2.6, -5, 5); ist._elv.sx = -ist._elv.dx;
+        y += clamp(err, -150, 150);
+      }
+      for (const s of ['dx', 'sx']) {
+        const { k, Mh, P0, ph, Rq, S, qi, h } = fin[s], f = k.f1;
+        const nPal = h.pal.clone().applyMatrix4(Rq), uH = h.u.clone().applyMatrix4(Rq);
+        SEG['braccio_' + s].matrix.copy(k.Mo); SEG['ulna_' + s].matrix.copy(k.Mu); SEG['radio_' + s].matrix.copy(k.Mra);
+        SEG['mano_' + s].matrix.copy(Mh);
+        for (let i = 0; i < 5; i++) { const d = h.dita[i], M = Mh.clone(); for (let j = 0; j < 3; j++) { M.multiply(rotAttorno(d.a, ph.ang[i].a[j], d.Cp[j])); SEG[`dito${i}${j}_${s}`].matrix.copy(M).multiply(d.pre); } }
+        posti['mano_' + s] = P0.clone(); posti['indice_' + s] = qi.clone().applyMatrix4(Rq).add(P0); posti['spalla_' + s] = S; posti['gomito_' + s] = k.E.clone(); posti['polso_' + s] = h.W0.clone().applyMatrix4(Mh);
+        const dm = j => ph.ang.slice(1).reduce((t, x) => t + x.a[j], 0) / 4;
+        Object.assign(gam[s], { spalla: ist._phi[s], scapola: cg[s].ruot, gomito: 0, presa: k.manca, prot: cg[s].prot,
+          polso: deg(Math.atan2(-f.dot(nPal), f.dot(uH))) - h.polso0, deviazione: deg(Math.asin(clamp(-f.dot(h.e1.clone().applyMatrix4(Rq)), -1, 1))) - h.dev0, pronazione: k.pron, radioUlna: k.ro,
+          mcp: dm(0), pip: dm(1), dip: dm(2), margineDita: Math.min(...ph.ang.map(x => x.libero ? 1e9 : x.min)), ditaSenzaContatto: 0, palmoSpinto: ph.pen });
+      }
+      const Sm = fin.dx.S;
+      Object.assign(misure, { barra_y: ist._barra.y - terra, barra_z: ist._barra.z, braccio_vert: deg(Math.atan2(Sm.z - ist._barra.z, Sm.y - ist._barra.y)), spalla_barra: Sm.z - ist._barra.z, leva_anca: ist._barra.z - gam.dx.H.z, leva_ginocchio: ist._barra.z - gam.dx.K.z });
     } else {
       // con il bilanciere: la mano si appoggia sulla sbarra (palmo e dita a contatto con i tessuti molli, non con l'osso),
       // la rotazione della mano attorno alla sbarra si sceglie per tenere polso e avambraccio dentro le escursioni,
@@ -1546,7 +1763,11 @@
         margineDita: m.margineDita, polso: m.polso, deviazione: m.deviazione, pronazione: m.pronazione, radioUlna: m.radioUlna, erroreRadio: m.erroreRadio, mcp: m.mcp, pip: m.pip, dip: m.dip, ditaSenzaContatto: m.ditaSenzaContatto, palmoSpinto: m.palmoSpinto, distacco_anca: Math.max(0, m.dist - tb[s].g[0].D),
       };
     }
-    misure.retroversione = rho;
+    misure.retroversione = rho; misure.dorsale = tau; misure.collo = collo;
+    { // linea anca–spalla sull'orizzontale e angoli dei segmenti come in Escamilla 2000/2001; margine mediale della scapola–spinose
+      const S = posti.spalla_dx, H = gam.dx.H, K = gam.dx.K, A = gam.dx.A, el = (a, b) => deg(Math.atan2(b.y - a.y, b.z - a.z));
+      misure.esc = { tronco: el(H, S), coscia: el(K, H), tibia: el(A, K), levaCav: ist._barra ? ist._barra.z - A.z : undefined };
+    }
     misure.tronco = p.tronco;
     misure.anche_altezza = Mr.clone().applyMatrix4(Mt).y - terra;
     misure.anche_indietro = -indietro;
@@ -1557,6 +1778,7 @@
   let uiPronta = false;
   const salvaUI = () => { try { localStorage.setItem('labSquatUI', JSON.stringify(UI)); } catch (e) { } };
   UI.aperte = UI.aperte || { vista: true, movimento: true, regole: true };
+  if (UI.aperte.contributi === undefined) UI.aperte.contributi = true;
   function apribile(el, k) {      // <details> che ricorda se è aperto
     el.open = !!UI.aperte[k];
     el.addEventListener('toggle', () => { UI.aperte[k] = el.open; salvaUI(); });
@@ -1564,13 +1786,23 @@
   document.querySelectorAll('details.fam').forEach(d => apribile(d, d.dataset.k));
 
   // ----- copione: divisioni (tempo + 4 angoli; null = stazione eretta) -----
-  const CH = ['caviglia', 'ginocchio', 'tronco', 'braccia'];
-  const DEF = [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]];
-  const daArray = a => a.map(r => ({ t: r[0], v: Object.fromEntries(CH.map((n, j) => [n, r[j + 1]])) }));
-  let righe = daArray(DEF), chiavi = [], sel = -1;
+  const TERRA = 999;      // tronco "terra": l'inclinazione la decide il modello, con la sbarra appoggiata a terra
+  // i due esercizi: ognuno ha i suoi canali del copione, il copione, le regole di A e B e il tipo di confronto
+  const ESER = {
+    squat: { nome: 'Squat', CH: ['caviglia', 'ginocchio', 'tronco', 'braccia'], modo: 'fantasma', tipoPasso: 'fermate', cfg: { ...cfg },
+      DEF: [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]],
+      RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] } },
+    stacco: { nome: 'Stacco', CH: ['ginocchio', 'tronco'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
+      DEF: [[0, TERRA, TERRA], [0.8, TERRA, TERRA], [2, 25, 64], [2.8, 12, 34], [3.6, 0, null], [4.6, 0, null], [5.4, 12, 34], [6.2, 25, 64], [7.4, TERRA, TERRA], [8, TERRA, TERRA]],
+      RANGE: { ginocchio: [0, 150], tronco: [-10, 95] } },
+  };
+  const ESER_INTERP = { squat: 'fermate', stacco: 'continua' };
+  let es = 'squat', CH = ESER.squat.CH, tipoPasso = ESER.squat.tipoPasso;      // tipoPasso: come si passa da una divisione all'altra ('fermate' o 'continua')
+  const daArray = (a, CH = ESER[es].CH) => a.map(r => ({ t: r[0], v: Object.fromEntries(CH.map((n, j) => [n, r[j + 1]])) }));
+  let righe = daArray(ESER.squat.DEF), chiavi = [], sel = -1;
   const elTab = document.getElementById('copTab'), elCop = document.getElementById('copione'), elErr = document.getElementById('errore');
-  const num = x => x === null ? '' : String(+x.toFixed(2));
-  const leggiCampo = x => { x = x.trim(); return x === '' || x === '=' ? null : (/^-?\d*([.,]\d*)?$/.test(x) ? parseFloat(x.replace(',', '.')) : NaN); };
+  const num = x => x === null ? '' : x === TERRA ? 'terra' : String(+x.toFixed(2));
+  const leggiCampo = x => { x = x.trim(); if (es === 'stacco' && /^t(erra)?$/i.test(x)) return TERRA; return x === '' || x === '=' ? null : (/^-?\d*([.,]\d*)?$/.test(x) ? parseFloat(x.replace(',', '.')) : NaN); };
   const testo = () => righe.map(r => [num(r.t), ...CH.map(n => r.v[n] === null ? '=' : num(r.v[n]))].join(' | ')).join('\n');
   function aggiornaChiavi() {
     const errori = [];
@@ -1601,13 +1833,13 @@
   const UNITA = { caviglia: '°', ginocchio: '°', tronco: '°', braccia: '°' };
   function disegnaCopione() {
     if (elCur.parentElement === elTab) { document.getElementById('curNota').after(elCur); elCur.classList.remove('dentro'); }
-    elTab.innerHTML = `<div class="cr int"><span>tempo s</span><span>caviglia</span><span>ginocchio</span><span>tronco</span><span>braccia</span><span></span></div>`;
+    elTab.innerHTML = `<div class="cr int"><span>tempo s</span>${CH.map(n => `<span>${n}</span>`).join('')}<span></span></div>`; elTab.style.setProperty('--nc', CH.length);
     righe.forEach((r, i) => {
       const d = document.createElement('div'); d.className = 'cr';
       const campi = [['t', r.t], ...CH.map(n => [n, r.v[n]])];
       for (const [k, v] of campi) {
         const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.value = num(v); inp.dataset.k = k;
-        inp.placeholder = k === 't' ? 's' : '='; inp.title = k === 't' ? 'Tempo (secondi)' : `${NOMI[k]} (gradi; vuoto = stazione eretta)`;
+        inp.placeholder = k === 't' ? 's' : '='; inp.title = k === 't' ? 'Tempo (secondi)' : `${NOMI[k]} (gradi; vuoto = stazione eretta${es === 'stacco' ? ', terra = sbarra a terra' : ''})`;
         if (k === 't') inp.className = 'tt';
         inp.addEventListener('pointerdown', e => { if (sel !== i) { e.preventDefault(); seleziona(i); } });     // primo tocco: seleziona (niente tastiera)
         inp.onfocus = () => { if (sel !== i) seleziona(i); };
@@ -1632,7 +1864,7 @@
   document.getElementById('copQui').onclick = () => {
     const t = Math.round(tCorr * 100) / 100, gia = righe.findIndex(r => Math.abs(r.t - t) < 0.005);
     if (gia >= 0) { seleziona(gia); return; }
-    const p = pCorr || aTempo(t);
+    const p = es === 'stacco' ? IST.A.qEff : pCorr || aTempo(t);
     righe.push({ t, v: Object.fromEntries(CH.map(n => [n, valoreRiga(n, p[n])])) });
     sel = righe.length - 1; ordina(); disegnaCopione(); aggiornaChiavi(); seleziona(sel);
   };
@@ -1641,13 +1873,18 @@
     righe.push({ t: Math.round((u.t + 1) * 100) / 100, v: { ...u.v } });
     sel = righe.length - 1; ordina(); disegnaCopione(); aggiornaChiavi(); seleziona(sel);
   };
-  document.getElementById('copReset').onclick = () => {
-    if (!confirm('Tornare al copione predefinito? Le divisioni che hai modificato si perdono.')) return; righe = daArray(DEF); sel = -1; disegnaCopione(); aggiornaChiavi(); inPlay(false); vaiA(0); };
+  // le finestre di conferma del browser non funzionano ovunque: il pulsante chiede un secondo tocco
+  function conferma(b, domanda, fai) {
+    let t = 0; const testo0 = b.textContent;
+    b.onclick = () => { if (t) { clearTimeout(t); t = 0; b.textContent = testo0; b.classList.remove('sicuro'); fai(); return; }
+      b.textContent = domanda; b.classList.add('sicuro'); t = setTimeout(() => { t = 0; b.textContent = testo0; b.classList.remove('sicuro'); }, 5000); };
+  }
+  conferma(document.getElementById('copReset'), 'Le modifiche si perdono: tocca ancora', () => { usaRighe(daArray(ESER[es].DEF), ESER_INTERP[es]); });
   elCop.oninput = () => {      // testo → divisioni
     try {
       const nuove = elCop.value.trim().split('\n').filter(r => r.trim()).map((r, i) => {
         const c = r.split('|').map(x => x.trim());
-        if (c.length !== 5) throw `riga ${i + 1}: servono 5 colonne`;
+        if (c.length !== CH.length + 1) throw `riga ${i + 1}: servono ${CH.length + 1} colonne`;
         return [leggiCampo(c[0]), ...c.slice(1).map(leggiCampo)];
       });
       righe = daArray(nuove); sel = -1; disegnaCopione();
@@ -1658,18 +1895,18 @@
   function aTempo(t) {
     let i = 0; while (i < chiavi.length - 2 && t > chiavi[i + 1].t) i++;
     const a = chiavi[i], b = chiavi[i + 1];
-    const x = liscio(clamp((t - a.t) / Math.max(b.t - a.t, 1e-6), 0, 1));
-    const p = {}; CH.forEach(n => p[n] = a[n] + (b[n] - a[n]) * x);
+    const x = liscio(clamp((t - a.t) / Math.max(b.t - a.t, 1e-6), 0, 1)), p = { t };
+    if (tipoPasso === 'continua' && es === 'squat') { const T = chiavi.map(k => k.t); CH.forEach(n => p[n] = pchip(T, chiavi.map(k => k[n]), t)); }
+    else CH.forEach(n => p[n] = a[n] + (b[n] - a[n]) * x);
     return p;
   }
 
   // ----- cursori -----
-  const RANGE = { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] };
   const NOMI = { caviglia: 'Caviglia (tibia in avanti)', ginocchio: 'Ginocchio (flessione)', tronco: 'Tronco (inclinazione)', braccia: 'Braccia (in avanti)' };
   const elCur = document.getElementById('cursori'), cur = {};
-  for (const n of CH) {
+  for (const n of ESER.squat.CH) {
     const d = document.createElement('div'); d.className = 'cursore';
-    d.innerHTML = `<label>${NOMI[n]}<b></b></label><input type="range" min="${RANGE[n][0]}" max="${RANGE[n][1]}" step="0.5">`;
+    d.innerHTML = `<label>${NOMI[n]}<b></b></label><input type="range" min="${ESER.squat.RANGE[n][0]}" max="${ESER.squat.RANGE[n][1]}" step="0.5">`;
     cur[n] = d; elCur.appendChild(d);
     d.querySelector('input').oninput = () => {
       inPlay(false);
@@ -1682,6 +1919,7 @@
     };
   }
   function aggiornaBraccia() {      // con il bilanciere le braccia seguono la sbarra: colonna e cursore non contano
+    if (es !== 'squat') return;
     const vis = modo === 'A' ? ['A'] : modo === 'B' ? ['B'] : ['A', 'B'];
     const ign = vis.every(k => cfg[k].bilanciere !== 'nessuno');
     cur.braccia.classList.toggle('muto', ign);
@@ -1692,12 +1930,103 @@
   document.getElementById('avvisiSw').onclick = () => { UI.avvisi = UI.avvisi === false; salvaUI(); aggiornaMisure(); };
   let pCorr = null;
   function scriviCursori(p) { for (const n of CH) { cur[n].querySelector('input').value = p[n]; cur[n].querySelector('b').textContent = p[n].toFixed(1) + '°'; } }
-  function posaDaCursori() { const p = {}; for (const n of CH) p[n] = parseFloat(cur[n].querySelector('input').value); scriviCursori(p); posaTutto(p); }
+  const effettiva = p => es === 'stacco' ? (modo === 'B' ? IST.B : IST.A).qEff : p;      // nello stacco una parte della posa la calcola il modello
+  function posaDaCursori() { const p = {}; for (const n of CH) p[n] = parseFloat(cur[n].querySelector('input').value); posaTutto(p); scriviCursori(effettiva(p)); }
   // equilibrio: il baricentro (corpo + bilanciere) resta sul punto scelto del piede.
   // La correzione si divide tra bacino, tronco, caviglia e braccia nelle percentuali scelte; chi arriva al limite si ferma e il resto lo fanno gli altri.
   const PASSO = { spost: 10, tronco: 2, caviglia: 2, braccia: 5 };
   const LIMG = { spost: [-400, 400], tronco: [-10, 80], caviglia: [-10, 50], braccia: [-20, 180] };
+  // ----- stacco: il copione dà ginocchio e tronco; la caviglia la decide l'equilibrio, la sbarra la decidono braccia e gambe -----
+  function equilibraStacco(ist, c, gin, tronco) {
+    const val = cav => { ist._rapido = true; posa({ caviglia: cav, ginocchio: gin, tronco, braccia: 0 }, ist, c); ist._rapido = false; const b = baricentro(ist, c); return { b, e: b.G.z - (b.zT + c.puntoPiede / 100 * (b.zP - b.zT)) }; };
+    let x0 = ist._cav ?? 10, r0 = val(x0), x1 = x0 - r0.e / 12, r1 = r0;
+    if (Math.abs(r0.e) > 0.3) { r1 = val(x1);
+      for (let it = 0; it < 12 && Math.abs(r1.e) > 0.3; it++) { let x2 = Math.abs(r1.e - r0.e) > 1e-6 ? x1 - r1.e * (x1 - x0) / (r1.e - r0.e) : x1 + 0.5; x2 = clamp(x2, x1 - 8, x1 + 8); x0 = x1; r0 = r1; x1 = clamp(x2, -25, 45); r1 = val(x1); }
+    } else x1 = x0;
+    if (Math.abs(r1.e) > 1) {      // riserva: scansione della caviglia e bisezione
+      let a = -20, ra = val(a), b = a, rb = ra; while (b < 45) { b += 5; rb = val(b); if (ra.e * rb.e <= 0) break; a = b; ra = rb; }
+      if (ra.e * rb.e <= 0) { for (let it = 0; it < 14; it++) { x1 = (a + b) / 2; r1 = val(x1); if (Math.abs(r1.e) < 0.3) break; if (ra.e * r1.e <= 0) b = x1; else { a = x1; ra = r1; } } } else r1 = val(x1);
+    }
+    ist._cav = x1; return { cav: x1, b: r1.b, e: r1.e, y: ist._barra.y };
+  }
+  // inclinazione del tronco che mette le mani sulla sbarra ferma a terra, con quel ginocchio
+  function troncoTerra(ist, c, gin) {
+    const { preset, ...r } = c, ch = JSON.stringify([gin, r], (k, v) => k[0] === '_' ? undefined : v); ist._tt = ist._tt || {};
+    if (ist._tt[ch] !== undefined) return ist._tt[ch];
+    const yT = altezzaTerra(c), f = t => equilibraStacco(ist, c, gin, t).y - yT;
+    // si parte col tronco alto e si scende finché le mani arrivano alla sbarra, poi si affina tra gli ultimi due valori
+    ist._cav = 12; let a = 10, fa = f(a), b = a, fb = fa;
+    while (fb > 0 && b < 95) { a = b; fa = fb; b += 7; fb = f(b); }
+    let t = b;
+    if (fa > 0 && fb <= 0) for (let it = 0; it < 24; it++) { t = it % 3 === 2 ? (a + b) / 2 : a + (b - a) * fa / (fa - fb); const ft = f(t); if (Math.abs(ft) < 0.3) break; if (ft > 0) { a = t; fa = ft; } else { b = t; fb = ft; } }
+    if (Object.keys(ist._tt).length > 60) ist._tt = {};
+    return (ist._tt[ch] = t);
+  }
+  // partenza ricavata: sbarra a terra, braccia tese, peso sul punto del piede. Manca una condizione (le pose possibili sono infinite):
+  // con schiena e scapole come in piedi la dà l'inclinazione del braccio; poi, cambiando le curve, resta uguale ciò che dice c.regola
+  const NEUTRO = { retro: 0, dorso: 0, scapole: 0 };
+  function partenza(ist, c) {
+    const { preset, ...r } = c, ch = JSON.stringify(r, (k, v) => k[0] === '_' ? undefined : v); ist._pt = ist._pt || {};
+    if (ist._pt[ch]) return ist._pt[ch];
+    const neutro = !c.retro && !c.dorso && !c.scapole, base = neutro || c.regola === 'braccio' ? null : partenza(ist, { ...c, ...NEUTRO, regola: 'braccio' });
+    const f = g => { const t = troncoTerra(ist, c, g); equilibraStacco(ist, c, g, t); return { g, t, e: !base ? ist.misure.braccio_vert - c.inclBraccio : c.regola === 'tronco' ? (t - base.t) / 2 : 0 }; };
+    let a = f(base ? base.g : ist._gp ?? 65), q = a;
+    if (Math.abs(a.e) > 0.05) {
+      let b = f(clamp(a.g + clamp(a.e * 2.4, -25, 25) + 0.01, 10, 125)); q = b;
+      for (let it = 0; it < 9 && Math.abs(q.e) > 0.05; it++) { const d = b.e - a.e; const g = clamp(Math.abs(d) > 1e-6 ? b.g - b.e * (b.g - a.g) / d : b.g + 2, Math.max(10, b.g - 25), Math.min(125, b.g + 25)); q = f(g); a = b; b = q; }
+    }
+    ist._gp = q.g; q.ok = Math.abs(q.e) < 0.5;
+    const m = ist.misure; q.m = { anche: m.anche_altezza, tronco: q.t, linea: m.esc.tronco, anca: m.dx.anca_bacino, ginocchio: m.dx.ginocchio, caviglia: m.dx.caviglia, leva: m.leva_anca };
+    if (Object.keys(ist._pt).length > 120) ist._pt = {};
+    return (ist._pt[ch] = q);
+  }
+  // quanto contribuisce ogni curva da sola e quanto tutte insieme, rispetto a schiena e scapole come in piedi
+  const COL = [['anche', 'Anche', ' mm'], ['tronco', 'Tronco', '°'], ['anca', 'Anca', '°'], ['ginocchio', 'Gin.', '°'], ['caviglia', 'Tibia', '°'], ['leva', 'Leva', ' mm']];
+  function contributi(c) {
+    const i = PROVA, z = partenza(i, { ...c, ...NEUTRO }), q = curve(c), solo = { ...c, influenza: 'separate', ...NEUTRO };
+    const d = o => { const r = partenza(i, o); return { ok: r.ok, ...Object.fromEntries(COL.map(([k]) => [k, r.m[k] - z.m[k]])) }; };
+    return { base: z.m, righe: [[`Lombare ${q.lombare.toFixed(0)}°`, d({ ...solo, retro: q.lombare })], [`Dorsale ${q.dorsale.toFixed(0)}°`, d({ ...solo, dorso: q.dorsale })], [`Scapole ${c.scapole}°`, d({ ...solo, scapole: c.scapole })], ['Insieme', d(c)]] };
+  }
+  let tContr = 0, cContr = '';
+  function disegnaContributiSe() { const c = JSON.stringify(cfg[modo === 'B' ? 'B' : 'A']); if (c !== cContr) { cContr = c; disegnaContributi(); } }
+  function disegnaContributi() {      // si aggiorna quando i cursori si fermano
+    clearTimeout(tContr); tContr = setTimeout(() => {
+      if (es !== 'stacco') return;
+      const el = document.getElementById('contributi'); if (!el) return;
+      const c = cfg[modo === 'B' ? 'B' : 'A'], r = contributi(c), n = v => { const x = Math.round(v); return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x); };
+      el.innerHTML = `<tr><td>Partenza</td>${COL.map(k => `<td>${k[1]}${k[2]}</td>`).join('')}</tr><tr class="base"><td>Come in piedi</td>${COL.map(k => `<td>${Math.round(r.base[k[0]])}</td>`).join('')}</tr>` +
+        r.righe.map(([t, d], j) => `<tr${j === 3 ? ' class="tot"' : ''}><td>${t}</td>${COL.map(k => `<td>${d.ok ? n(d[k[0]]) : '–'}</td>`).join('')}</tr>`).join('');
+    }, 120);
+  }
+  // interpolazione monotona (Fritsch–Carlson): nessuna fermata nelle divisioni intermedie e nessuna oscillazione
+  function pchip(T, Y, t) {
+    const n = T.length; if (t <= T[0]) return Y[0]; if (t >= T[n - 1]) return Y[n - 1];
+    const h = [], d = []; for (let i = 0; i < n - 1; i++) { h.push(Math.max(1e-6, T[i + 1] - T[i])); d.push((Y[i + 1] - Y[i]) / h[i]); }
+    const m = i => i === 0 || i === n - 1 || d[i - 1] * d[i] <= 0 ? 0 : 3 * (h[i - 1] + h[i]) / ((2 * h[i] + h[i - 1]) / d[i - 1] + (h[i] + 2 * h[i - 1]) / d[i]);
+    let i = 0; while (t > T[i + 1]) i++;
+    const x = (t - T[i]) / h[i], x2 = x * x, x3 = x2 * x;
+    return (2 * x3 - 3 * x2 + 1) * Y[i] + (x3 - 2 * x2 + x) * h[i] * m(i) + (3 * x2 - 2 * x3) * Y[i + 1] + (x3 - x2) * h[i] * m(i + 1);
+  }
+  function aFermate(T, Y, t) { let i = 0; while (i < T.length - 2 && t > T[i + 1]) i++; return Y[i] + (Y[i + 1] - Y[i]) * liscio(clamp((t - T[i]) / Math.max(T[i + 1] - T[i], 1e-6), 0, 1)); }
+  const PROVA = { nome: 'A', SEG: new Proxy({}, { get: (o, k) => (o[k] = o[k] || { matrix: new M4() }) }), misure: {}, posti: {} };
+  function posaStacco(p, ist, c) {
+    aggiornaVolumi(ist, c); riferimento(c);
+    let gin = p.ginocchio, tr = p.tronco;
+    if (p.t !== undefined) {
+      const T = chiavi.map(k => k.t), cav = ist._cav;
+      const G = chiavi.map(k => k.ginocchio === TERRA ? partenza(ist, c).g : k.ginocchio);
+      const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, c).t : troncoTerra(ist, c, G[i])) : k.tronco); ist._cav = cav;
+      const passa = tipoPasso === 'continua' ? pchip : aFermate; gin = passa(T, G, p.t); tr = passa(T, Y, p.t);
+    } else { if (gin === TERRA) gin = partenza(ist, c).g; if (tr === TERRA) tr = troncoTerra(ist, c, gin); }
+    let r = equilibraStacco(ist, c, gin, tr); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
+    if (r.y < yT - 1) { tr = troncoTerra(ist, c, Math.round(gin * 2) / 2); r = equilibraStacco(ist, c, gin, tr); ist.misure.sottoTerra = true; }      // i dischi non entrano nel pavimento
+    ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { ginocchio: gin, tronco: tr };
+    ist.misure.corr_info = { somma: 1, attivi: ['caviglia'], saturi: [] };
+    Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: r.e });
+    disegnaBaricentro(ist, c, r.b, r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT));
+  }
   function posaModello(p, ist, c) {
+    if (c.bilanciere === 'terra') return posaStacco(p, ist, c);
     aggiornaVolumi(ist, c);
     const W = { spost: c.wBacino, tronco: c.wTronco, caviglia: c.wCaviglia, braccia: c.wBraccia };
     const somma = Object.values(W).reduce((a, b) => a + b, 0);
@@ -1761,7 +2090,7 @@
   }
   function posaTutto(p) {
     pCorr = p;
-    posaModello(p, IST.A, cfg.A);
+    posaModello(p, IST.A, cfg.A); if (es === 'stacco') disegnaContributiSe();
     if (modo !== 'A') posaModello(p, IST.B, cfg.B);
     aggiornaMisure();
   }
@@ -1779,8 +2108,9 @@
     { k: 'tessuti', se: c => c.molli === 'si', scelte: [['blocca', 'Contatti dei tessuti: fermano ginocchio e anca'], ['segnala', 'Contatti dei tessuti: solo segnalati'], ['ignora', 'Ignora i tessuti molli']] },
     { k: 'compMolli', min: 10, max: 80, step: 1, nome: 'Compressione massima dei tessuti a contatto', fmt: v => v.toFixed(0) + '%', se: c => c.molli === 'si' && c.tessuti !== 'ignora' },
     { k: 'volumi', se: c => c.molli === 'si', scelte: [['no', 'Volumi dei tessuti nascosti'], ['si', 'Mostra i volumi di cosce, polpacci e addome']] },
-    { sez: 'Bilanciere e presa', id: 'bil', ries: c => c.bilanciere === 'nessuno' ? 'senza' : `${{ front: 'front', high: 'high bar', low: 'low bar' }[c.bilanciere]} · ${String(c.caricoKg).replace('.', ',')} kg` },
-    { k: 'bilanciere', scelte: [['nessuno', 'Senza bilanciere'], ['front', 'Front squat (sui deltoidi anteriori)'], ['high', 'High bar (trapezio, sotto C7)'], ['low', 'Low bar (sotto la spina della scapola)']] },
+    { sez: 'Bilanciere e presa', id: 'bil', ries: c => c.bilanciere === 'nessuno' ? 'senza' : `${{ front: 'front', high: 'high bar', low: 'low bar', terra: c.presaTipo === 'mista' ? 'presa mista' : 'doppia prona' }[c.bilanciere]} · ${String(c.caricoKg).replace('.', ',')} kg` },
+    { es: 'squat', k: 'bilanciere', scelte: [['nessuno', 'Senza bilanciere'], ['front', 'Front squat (sui deltoidi anteriori)'], ['high', 'High bar (trapezio, sotto C7)'], ['low', 'Low bar (sotto la spina della scapola)']] },
+    { es: 'stacco', k: 'presaTipo', scelte: [['prona', 'Doppia prona'], ['mista', 'Mista (sinistra supinata)']] },
     { k: 'caricoKg', min: 25, max: 400, step: 2.5, nome: 'Carico totale (bilanciere compreso)', fmt: v => v.toFixed(1).replace('.0', '') + ' kg', se: c => c.bilanciere !== 'nessuno' },
     { k: 'presa', min: 0, max: 1000, step: 10, nome: 'Presa: distanza tra gli indici (tacche a 81 cm; 0 = tipica dello stile)', fmt: (v, c) => v > 0 ? (v / 10).toFixed(0) + ' cm' : c && SCAP[c.bilanciere] ? `tipica, ${SCAP[c.bilanciere].presa / 10} cm` : 'tipica', se: c => c.bilanciere !== 'nessuno' },
     { k: 'sbarraMm', min: 25, max: 35, step: 0.5, nome: 'Diametro sbarra (IPF 28–29, squat bar 32)', fmt: v => v.toFixed(1) + ' mm', se: c => c.bilanciere !== 'nessuno' },
@@ -1807,18 +2137,32 @@
     { k: 'astragalo', scelte: [['piede', 'Astragalo fermo col piede (rigido)'], ['cupola', 'Astragalo segue la tibia (v4)'], ['inman', 'Sottoastragalica sull\'asse di Inman']] },
     { k: 'stIncl', min: 20, max: 65, step: 1, nome: 'Asse sottoastragalica: inclinazione', fmt: gradi, se: c => c.astragalo === 'inman' },
     { k: 'stDev', min: 0, max: 45, step: 1, nome: 'Asse sottoastragalica: deviazione mediale', fmt: gradi, se: c => c.astragalo === 'inman' },
-    { sez: 'Bacino e colonna lombare', id: 'bacino', ries: c => c.retro ? `retroversione ${c.retro}°` : 'bacino fermo' },
-    { k: 'retro', min: 0, max: 30, step: 1, nome: 'Retroversione massima del bacino', fmt: gradi },
-    { k: 'retroInizio', min: 60, max: 140, step: 1, nome: 'Inizia a (flessione tronco–coscia)', fmt: gradi, se: c => c.retro > 0 },
-    { k: 'retroPiena', min: 80, max: 160, step: 1, nome: 'Piena a', fmt: gradi, se: c => c.retro > 0 },
-    { sez: 'Testa', id: 'testa', ries: c => `rialzata ${c.testa ?? 0}%` },
-    { k: 'testa', min: 0, max: 100, step: 5, nome: 'Testa rialzata rispetto al tronco', fmt: v => v.toFixed(0) + '%' },
+    { es: 'squat', sez: 'Bacino e colonna lombare', id: 'bacino', ries: c => c.retro ? `retroversione ${c.retro}°` : 'bacino fermo' },
+    { es: 'squat', k: 'retro', min: 0, max: 30, step: 1, nome: 'Retroversione massima del bacino', fmt: gradi },
+    { es: 'squat', k: 'retroInizio', min: 60, max: 140, step: 1, nome: 'Inizia a (flessione tronco–coscia)', fmt: gradi, se: c => c.retro > 0 },
+    { es: 'squat', k: 'retroPiena', min: 80, max: 160, step: 1, nome: 'Piena a', fmt: gradi, se: c => c.retro > 0 },
+    { es: 'squat', sez: 'Testa', id: 'testa', ries: c => `rialzata ${c.testa ?? 0}%` },
+    { es: 'squat', k: 'testa', min: 0, max: 100, step: 5, nome: 'Testa rialzata rispetto al tronco', fmt: v => v.toFixed(0) + '%' },
+    { es: 'stacco', sez: 'Schiena, scapole e testa', id: 'schiena', ries: c => { const q = curve(c); return `lombare ${q.lombare.toFixed(0)}° · dorsale ${q.dorsale.toFixed(0)}° · scapole ${c.scapole}°`; } },
+    { es: 'stacco', k: 'retro', min: -10, max: 55, step: 1, nome: 'Curva lombare in partenza (+ flessione, 0 = come in piedi)', fmt: gradi },
+    { es: 'stacco', k: 'dorso', min: -15, max: 40, step: 1, nome: 'Curva dorsale in partenza (+ flessione, 0 = come in piedi)', fmt: gradi },
+    { es: 'stacco', k: 'influenza', scelte: [['separate', 'Lombare e dorsale separate'], ['leggera', 'Si influenzano leggermente']] },
+    { es: 'stacco', k: 'trascina', se: c => c.influenza === 'leggera', min: 5, max: 50, step: 5, nome: 'Quanto una curva trascina l\'altra (stima)', fmt: v => v.toFixed(0) + '%' },
+    { es: 'stacco', k: 'scapole', min: -20, max: 25, step: 1, nome: 'Scapole in partenza (− addotte, + abdotte) · margine mediale dalla linea mediana', fmt: v => `${v}° · ${(margineScapola(v) / 10).toFixed(1).replace('.', ',')} cm` },
+    { es: 'stacco', k: 'testa', min: 0, max: 100, step: 5, nome: 'Testa rialzata rispetto al tronco', fmt: v => v.toFixed(0) + '%' },
+    { es: 'stacco', k: 'inclBraccio', min: -5, max: 25, step: 0.5, nome: 'Assetto di base: inclinazione del braccio (+ spalla davanti alla sbarra)', fmt: v => v.toFixed(1) + '°' },
+    { es: 'stacco', k: 'regola', scelte: [['tronco', 'Resta uguale il tronco: il guadagno va in anche più alte'], ['braccio', 'Resta uguale il braccio: il guadagno va in tronco e anca'], ['ginocchio', 'Resta uguale il ginocchio: cambia solo il busto']] },
+    { es: 'stacco', k: 'retroInizio', min: 0, max: 90, step: 1, nome: 'La schiena torna come in piedi a (flessione tronco–coscia)', fmt: gradi },
+    { es: 'stacco', k: 'retroPiena', min: 60, max: 150, step: 1, nome: 'Curve piene da (flessione tronco–coscia)', fmt: gradi },
     { sez: 'Limiti articolari', id: 'limiti', ries: c => c.limiti },
     { k: 'limiti', scelte: [['nessuno', 'Nessun limite'], ['attivi', 'Limiti attivi (solo muscoli)'], ['passivi', 'Limiti passivi / sotto carico'], ['personalizzati', 'Personalizzati (cursori)']] },
     { k: 'adatta', scelte: [['anche', 'Caviglia al limite: le anche arretrano (talloni a terra)'], ['segnala', 'Solo segnalare (la posa del copione resta)']], se: c => c.limiti !== 'nessuno' && c.astragalo === 'inman' },
     ...LIMITI.map(l => ({ k: 'lim_' + l.k, min: 0, max: l.max, step: 1, nome: l.nome + (l.risolve ? '' : ' (solo segnalato)'), fmt: gradi, se: c => c.limiti === 'personalizzati' })),
   ];
   let scheda = 'A';
+  // regole dello squat che nello stacco non hanno effetto
+  const SOLO_SQUAT = ['molli', 'percCosce', 'percAddome', 'tessuti', 'compMolli', 'volumi', 'equilibrio', 'wBacino', 'wTronco', 'wCaviglia', 'wBraccia'];
+  const vale = (r, e) => (!r.es || r.es === e) && !(e === 'stacco' && SOLO_SQUAT.includes(r.k));
   function disegnaRegole() {
     document.querySelectorAll('#schede button').forEach(b => b.classList.toggle('on', b.dataset.k === scheda));
     const c = cfg[scheda];
@@ -1827,6 +2171,7 @@
     let box = el;
     const riassunti = [], aggiornaRies = () => { for (const [sp, r] of riassunti) sp.textContent = r.ries(c); };
     for (const r of REGOLE) {
+      if (!vale(r, es)) continue;
       if (r.sez) {
         const grp = document.createElement('details'); grp.className = 'gr'; apribile(grp, 'r_' + r.id);
         grp.innerHTML = `<summary>${r.sez}<span class="ries"></span></summary>`;
@@ -1858,14 +2203,18 @@
     const b = document.createElement('button'); b.dataset.k = k; b.textContent = 'Modello ' + k;
     b.onclick = () => { scheda = k; disegnaRegole(); }; document.getElementById('schede').appendChild(b);
   }
-  for (const n of Object.keys(PRESET)) {
-    const b = document.createElement('button'); b.dataset.p = n; b.textContent = n;
-    b.onclick = () => { Object.assign(cfg[scheda], PRESET[n], { preset: n }); disegnaRegole(); rifai(); };
-    document.getElementById('preset').appendChild(b);
-  }
-  { const b = document.createElement('button'); b.textContent = 'Copia nell\'altro';
+  const elPreset = document.getElementById('preset');
+  function applicaPreset(k, n, regole) { Object.assign(cfg[k], regole, { preset: n }); disegnaRegole(); rifai(); }
+  function disegnaPreset() {
+    elPreset.innerHTML = '';
+    for (const n of Object.keys(PRESET)) {
+      const b = document.createElement('button'); b.dataset.p = n; b.textContent = n;
+      b.onclick = () => applicaPreset(scheda, n, PRESET[n]); elPreset.appendChild(b);
+    }
+    const b = document.createElement('button'); b.textContent = 'Copia nell\'altro';
     b.onclick = () => { const o = scheda === 'A' ? 'B' : 'A'; Object.assign(cfg[o], cfg[scheda]); rifai(); etichette(); };
-    document.getElementById('preset').appendChild(b); }
+    elPreset.appendChild(b);
+  }
   function rifai() { if (pCorr) posaTutto(pCorr); }
 
   // ----- confronto -----
@@ -1880,7 +2229,8 @@
     const b = document.createElement('button'); b.dataset.m = m; b.textContent = t; b.onclick = () => scegliModo(m);
     document.getElementById('modi').appendChild(b);
   }
-  const nomeCfg = k => cfg[k].preset || 'personalizzato';
+  const pulito = t => String(t).replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)};`);      // i nomi li scrive chi usa la pagina o arrivano da un file
+  const nomeCfg = k => pulito(cfg[k].preset || 'personalizzato');
   function etichette() {
     const e = document.getElementById('etichette');
     const A = `<span class="A">A · ${nomeCfg('A')}</span>`, B = `<span class="B">B · ${nomeCfg('B')}</span>`;
@@ -1897,6 +2247,13 @@
     const riga = (nome, f, u) => `<tr><td>${nome}</td><td class="A">${r(f(a), u)}</td><td class="B">${conB ? r(f(b), u) : ''}</td></tr>`;
     document.getElementById('misure').innerHTML =
       `<tr><td></td><td class="A">A</td><td class="B">${conB ? 'B' : ''}</td></tr>` +
+      (es !== 'stacco' ? '' : `<tr><td colspan="3" class="sez">Stacco</td></tr>` +
+      riga('Altezza della sbarra da terra', m => m.barra_y, ' mm') +
+      riga('Tronco: linea anche–T1 dalla verticale', m => m.tronco) + riga('Linea anca–spalla sull\'orizzontale (Escamilla)', m => m.esc.tronco) +
+      riga('Spalla davanti alla sbarra', m => m.spalla_barra, ' mm') +
+      riga('Braccio dalla verticale (+ spalla avanti)', m => m.braccio_vert) +
+      riga('Braccio di leva sbarra–anca', m => m.leva_anca, ' mm') +
+      riga('Braccio di leva sbarra–ginocchio (− sbarra dietro)', m => m.leva_ginocchio, ' mm')) +
       `<tr><td colspan="3" class="sez">Gamba</td></tr>` +
       riga('Caviglia (tibia dalla verticale)', m => m.dx.caviglia) +
       riga('Ginocchio (flessione)', m => m.dx.ginocchio) +
@@ -1910,7 +2267,8 @@
       `<tr><td colspan="3" class="sez">Anca, bacino e piede</td></tr>` +
       riga('Flessione tronco–coscia', m => m.dx.anca) +
       riga('Flessione femore–bacino', m => m.dx.anca_bacino) +
-      riga('Retroversione bacino (= flessione lombare)', m => m.retroversione) +
+      (es === 'stacco' ? riga('Curva lombare (+ flessione rispetto a in piedi)', m => m.retroversione) + riga('Curva dorsale (+ flessione)', m => m.dorsale) + riga('Collo: estensione', m => m.collo)
+        : riga('Retroversione bacino (= flessione lombare)', m => m.retroversione)) +
       riga('Sottoastragalica (+ pronazione, − supinazione)', m => m.dx.sottoastragalica) +
       riga('Rotazione caviglia non assorbita', m => m.dx.residuo) +
       riga('Catena chiusa: dorsiflessione tibio-tarsica', m => m.dx.dorsi) +
@@ -1919,7 +2277,7 @@
       `<tr><td colspan="3" class="sez">Braccio e mano</td></tr>` +
       riga('Spalla: elevazione sul tronco', m => m.dx.spalla_rel) +
       riga('Gomito: flessione', m => m.dx.gomito) +
-      riga('Scapola: protrazione (+) / retrazione (−)', m => m.dx.prot) +
+      riga(es === 'stacco' ? 'Scapola: abduzione (+) / adduzione (−)' : 'Scapola: protrazione (+) / retrazione (−)', m => m.dx.prot) +
       riga('Mano lontana dalla sbarra', m => m.dx.presa, ' mm') +
       riga('Polso: flessione (+) / estensione (−)', m => m.dx.polso) +
       riga('Polso: deviazione radiale (+) / ulnare (−)', m => m.dx.deviazione) +
@@ -1952,7 +2310,7 @@
         };
         return `<tr><td>${l.nome}</td>${cella(a, 'A')}${cella(b, 'B')}</tr>`;
       }).join('');
-    const h = (m, k) => `<div><span class="${k}">${k}</span>gin ${r(m.dx.ginocchio)} · anca ${r(m.dx.anca_bacino)} · retro ${r(m.retroversione)} · peso ${r(m.bar_perc, '%')}${avvisi(m, cfg[k]).length ? ' ⚠' : ''}</div>`;
+    const h = (m, k) => `<div><span class="${k}">${k}</span>gin ${r(m.dx.ginocchio)} · anca ${r(m.dx.anca_bacino)} · ${es === 'stacco' ? `tronco ${r(m.tronco)} · sbarra ${r(m.barra_y / 10, ' cm')}` : `retro ${r(m.retroversione)} · peso ${r(m.bar_perc, '%')}`}${avvisi(m, cfg[k]).length ? ' ⚠' : ''}</div>`;
     document.getElementById('hud').innerHTML = h(a, 'A') + (conB ? h(b, 'B') : '');
     const lista = [];
     if (modo !== 'B') lista.push(...avvisi(a, cfg.A).map(t => conB ? '<b class="A">A</b> ' + t : t));
@@ -2076,11 +2434,17 @@
   }
 
   // ----- tempo e disegno -----
-  let play = true, t0 = performance.now(), tCorr = 0;
+  let play = true, tPrec = performance.now(), tCorr = 0;
   const scrub = document.getElementById('scrub'), elT = document.getElementById('t'), bPlay = document.getElementById('play');
-  function inPlay(v) { play = v; bPlay.textContent = v ? 'Pausa' : 'Play'; if (v) t0 = performance.now() - tCorr * 1000; }
+  function inPlay(v) { play = v; bPlay.textContent = v ? 'Pausa' : 'Play'; }
+  // velocità di riproduzione: il copione resta in secondi veri, cambia solo quanto in fretta scorre
+  const VEL = [0.1, 2], elVel = document.getElementById('vel'), fmtVel = v => v.toFixed(2).replace('.', ',') + '×';
+  let vel = 1;
+  function velocita(v) { vel = Number.isFinite(v) ? clamp(v, ...VEL) : 1; elVel.value = vel; document.getElementById('velV').textContent = fmtVel(vel); document.getElementById('velT').textContent = vel === 1 ? '' : fmtVel(vel); UI.vel = vel; salvaUI(); }
+  elVel.oninput = () => velocita(parseFloat(elVel.value));
+  document.getElementById('velUno').onclick = () => velocita(1);
   bPlay.onclick = () => { if (!play) sel = -1; inPlay(!play); evidenzia(); };
-  function vaiA(t) { tCorr = t; scrub.value = t; elT.textContent = t.toFixed(2) + ' s'; const p = aTempo(t); scriviCursori(p); posaTutto(p); if (!play || ++contaEv % 6 === 0) evidenzia(); }
+  function vaiA(t) { tCorr = t; scrub.value = t; elT.textContent = t.toFixed(2) + ' s'; const p = aTempo(t); posaTutto(p); scriviCursori(effettiva(p)); if (!play || ++contaEv % 6 === 0) evidenzia(); }
   let contaEv = 0;
   function vistaDiNuovo() { vista(vistaCorr); }
   scrub.oninput = () => { sel = -1; inPlay(false); vaiA(parseFloat(scrub.value)); };
@@ -2116,11 +2480,6 @@
     }
   }
   uiPronta = true;
-  disegnaRegole(); scegliModo('fantasma'); adatta(); vista('Lato dx'); vaiA(0);
-  (function ciclo() {
-    if (play) { const dur = chiavi[chiavi.length - 1].t; vaiA(((performance.now() - t0) / 1000) % dur); }
-    controls.update(); disegna(); requestAnimationFrame(ciclo);
-  })();
 
 
   // ----- bibliografia: ogni fonte, perché c'è e dove è usata -----
@@ -2151,6 +2510,11 @@
       ['Soucie JM et al. Range of motion measurements: reference values. Haemophilia 2011 (CDC).', 'Escursioni passive di ginocchio e anca per età e sesso (fino al 10/12/2026 indicate qui per errore come attive).', 'Limite passivo della flessione d\'anca: 130,4° M / 133,8° F; ginocchio 137,7° M / 141,9° F.', 'Alta (campione grande).'],
       ['Valori AAOS riportati in Sports Health (PMC8167346). Citazione non riverificata.', 'Escursioni passive dell\'anca da supino.', 'Confronto per i limiti passivi: flessione 128°, abduzione 33°, rotazioni 42-44°.', 'Media: misure da supino, non in squat.'],
       ['Galbusera F et al. Studio radiologico in flessione-estensione su 602 pazienti con mal di schiena. Eur Spine J 2021 (doi 10.1007/s00586-021-06729-z).', 'Escursione sagittale per livello lombare; mediana usata 6,6° per livello (valore non riverificato sull\'articolo).', 'Confronto per la flessione lombare (~40° su 6 livelli); il limite usato viene da Consmüller 2012.', 'Media: pazienti, non atleti.'],
+      ['Bengtsson V, Aasa U, Öhberg F, Berglund L. Thoracolumbar and lumbopelvic spinal alignment during the deadlift exercise. Int J Sports Phys Ther 2022;17(6):1063 (ijspt.scholasticahq.com/article/37859).', '24 agonisti, regular al 70%: in partenza 13° di lordosi in meno tra T11 e L2, 20° tra L2 e S2.', 'Curva lombare del preset Agonisti.', 'Buona: sensori su agonisti, campione piccolo.'],
+      ['Escamilla RF et al. Biomechanical analysis of the deadlift during the 1999 Special Olympics World Games. ISBS 2001 (ojs.ub.uni-konstanz.de/cpa/article/view/3819).', 'Regular: coscia 136°, tronco 11°, leva sbarra–anca 27,9 cm allo stacco da terra; ginocchio 159° e leva 21,1 cm al ginocchio.', 'Confronto della partenza e copione al passaggio del ginocchio.', 'Media: tabella completa, atleti non di alto livello.'],
+      ['Escamilla RF et al. A three-dimensional biomechanical analysis of sumo and conventional style deadlifts. Med Sci Sports Exerc 2000;32:1265 (PubMed 10912892).', 'Atleti nazionali, regular: caviglie a 32 cm, piedi extraruotati di 14°.', 'Posizione dei piedi.', 'Buona; letto solo l\'abstract.'],
+      ['Hanen NC et al. Biomechanical analysis of conventional and sumo deadlift. Front Bioeng Biotechnol 2025;13:1597209.', '30 uomini all\'85%, regular: ginocchio da 59° a 25°, anca da 92° a 53° tra stacco da terra e ginocchio.', 'Confronto della partenza e copione.', 'Buona; lo zero degli angoli non è definito.'],
+      ['Shoji K et al. Load-dependent increase in lumbar kyphosis is associated with posterior pelvic tilt during deadlift. Front Sports Act Living 2025;7:1682991.', 'Col carico aumentano la flessione dorsale bassa e lombare alta; leva anca–sbarra iniziale 28,6–29,7 cm.', 'Confronto della leva; livelli dorsali bassi più mobili.', 'Media: 13 atleti di atletica.'],
       ['Mata JD et al. Int J Exerc Sci 2021.', 'La retroversione del bacino inizia a ~110° di flessione d\'anca, uguale in squat, squat a talloni rialzati e flessione da supino.', 'Valori predefiniti della retroversione (da tarare).', 'Media-bassa: un solo studio.'],
       ['Straub RK, Powers CM. A biomechanical review of the squat exercise: implications for clinical practice. 2024 (PMC10987311).', 'Revisione della biomeccanica dello squat.', 'Contesto generale; nessun valore diretto.', 'Media.'],
     ]],
@@ -2191,7 +2555,8 @@
     if (chiudi) chiudi.onclick = () => pag.classList.remove('aperta');
   }
 
-  document.getElementById('note').innerHTML = `
+  const NOTA_STACCO = `<b>Stacco regular, seconda versione</b>. <b>Partenza</b>: sbarra a terra, braccia tese, sbarra a filo della gamba (pelle di BodyParts3D scalata con ANSUR II), baricentro di corpo + bilanciere sul punto del piede scelto. L'ultima condizione è l'inclinazione del braccio dell'assetto di base; quando cambi schiena o scapole resta uguale ciò che scegli (tronco, braccio o ginocchio) e il resto si ricalcola. <b>Schiena</b>: gradi rispetto alla stazione eretta; lombare divisa in parti uguali su 6 livelli, dorsale su 11 (i due bassi pesano 1,5 volte, stima); le coste si deformano tra vertebra e sterno. "Agonisti (70%)" = 33° di lordosi persa in partenza (Bengtsson 2022: 13° T11–L2 + 20° L2–S2). Il trascinamento tra le curve e le loro soglie di ritorno sono stime. <b>Scapole</b>: rotazione della clavicola sullo sterno, la scapola la segue e si riorienta sull'acromion-claveare per restare vicina alle coste (correzione calcolata sulle mesh). Da −20° a +25° il margine mediale va da circa 4 a 10 cm dalla linea mediana; i cm accanto al cursore valgono con dorsale a 0°. Con la dorsale molto flessa l'angolo inferiore resta fino a 4–5 cm dalle coste. L'escursione reale non è stata verificata. <b>Confronto con le misure</b>: leva sbarra–anca in partenza circa 38 cm, contro 28–30 in letteratura (Escamilla 2001, Shoji 2025): braccio e avambraccio dello scheletro sono circa 3 cm più corti della media ANSUR II a pari statura, probabile causa. Le differenze tra una posizione e l'altra sono più affidabili dei valori assoluti. Il modello è solo geometrico: le leve sono distanze orizzontali, non momenti. Il pollice non avvolge ancora la sbarra. Le note qui sotto valgono per le parti in comune con lo squat.<br><br>`;
+  const NOTA = `
     <b>Da dove vengono le regole.</b> Ginocchio: asse di flessione = asse geometrico dei condili posteriori (centri delle sfere adattate, raggi ~18 mm). Varo-valgo “libero”: il ginocchio si inclina sul piano frontale finché compartimento mediale e laterale sono entrambi a 5 mm. Rotula: tendine = lunghezza della rotula (Insall-Salvati 1,0; il dataset ha 0,56). La rotula scorre anche di lato: a ogni angolo si sposta lungo l'asse dei condili fin dove scende più a fondo nella troclea / gola intercondilica (entra tra 0 e 30°; risultato: ~8 mm in dentro in flessione profonda). Tabelle di contatto calcolate sulle mesh (spazio femore–tibia 5 mm, rotula–femore 5 mm, tendine rotuleo a lunghezza costante) per ogni combinazione di rollback e rotazione, qui interpolate. Rotazione “100%”: circa 20° di rotazione interna della tibia a 120° con perno sul piatto mediale (Johal 2005, J Biomech 38:269); comprende lo screw-home nei primi 20° (stima: circa 10°). Rollback 100%: 12 mm medi a 120° più 9 mm fino a 150°. Rotula: 70% della flessione del ginocchio, scorre solo nel piano sagittale: se una combinazione di rollback e rotazione allontana troppo la tuberosità tibiale, la riga “Tendine rotuleo: allungamento richiesto” lo segnala (sopra 2 mm la combinazione non è compatibile con un tendine inestensibile).<br><br>
     Caviglia: tibio-tarsica a cerniera sull'asse dei malleoli (Sheehan 2010), 2,3 mm per la cartilagine. Sottoastragalica “Inman”: 1 grado di libertà, asse inclinato ~42° e deviato ~23° in dentro (valori medi, in vivo molto variabili); la parte di rotazione tibia–piede che l'asse non riesce a spiegare entro il range della sottoastragalica (supinazione/pronazione massime regolabili, valori indicativi) la prende il ginocchio come rotazione assiale libera (entro il limite scelto: a ginocchio flesso la rotazione passiva è di decine di gradi); quello che resta è mostrato come “non assorbita”. <b>Catena chiusa:</b> con la sottoastragalica di Inman la gamba si risolve come catena chiusa piede → sottoastragalica → tibio-tarsica → tibia (vincolata al mortaio) → ginocchio (tabelle + lassità assiale) → femore → anca: incognite dorsiflessione, sottoastragalica, flessione e lassità, condizione “testa del femore nel centro dell'anca”. Con “ginocchio guidato sulla punta” si cerca anche la direzione voluta del ginocchio, ma in fondo allo squat la tibia è quasi parallela all'asse della sottoastragalica, che allora la fa solo ruotare su se stessa: la direzione del ginocchio la decide l'asse dei malleoli (con queste ossa 6–10° dentro la linea del 2º dito). Si dà la precedenza all'anca centrata.<br><br>
     Bacino: la retroversione ruota il bacino attorno all'asse delle anche e si scarica in parti uguali sui 6 livelli lombari (T12–S1); il torace mantiene l'inclinazione comandata. Valori di letteratura scarsi (compenso che inizia intorno a 110° di flessione d'anca: Mata 2021, Int J Exerc Sci): da tarare.<br><br>
@@ -2202,14 +2567,164 @@
     Limiti: le mesh non hanno cartilagini né menischi (spazi lasciati vuoti); spalla con ritmo scapolo-omerale fisso.<br><br>
     BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.<br>Laboratorio squat v0 di Lorenzo Di Maio (@dmax23), codice MIT: github.com/dmax23-it/laboratorio-squat. Se lo usi per video o reel, citami: mi fa piacere.`;
 
+  // ----- passare da un esercizio all'altro -----
+  function usaRighe(r, modoPassaggio) {
+    righe = r; sel = -1; tipoPasso = modoPassaggio === 'continua' ? 'continua' : 'fermate';
+    disegnaCopione(); aggiornaChiavi(); disegnaPassaggio(); inPlay(false); vaiA(0);
+  }
+  function disegnaPassaggio() { document.querySelectorAll('#passaggio button').forEach(b => b.classList.toggle('on', b.dataset.i === tipoPasso)); }
+  document.querySelectorAll('#passaggio button').forEach(b => { b.onclick = () => { tipoPasso = b.dataset.i; disegnaPassaggio(); if (!play) vaiA(tCorr); }; });
+  function dimentica(ist) { for (const k of Object.keys(ist)) if (k[0] === '_' && k !== '_volCh') delete ist[k]; for (const k of Object.keys(ist.misure)) delete ist.misure[k]; ist.qEff = null; }      // le soluzioni di partenza di un esercizio non servono all'altro
+  function cambiaEsercizio(n) {
+    if (!ESER[n]) return;
+    if (n !== es) { Object.assign(ESER[es], { cfg: { A: cfg.A, B: cfg.B }, righe, tipoPasso, modo, t: tCorr }); }
+    const e = ESER[n]; es = n; CH = e.CH; PRESET = PRESETS[n]; cfg.A = e.cfg.A; cfg.B = e.cfg.B; tipoPasso = e.tipoPasso; sel = -1;
+    righe = e.righe || daArray(e.DEF); [IST.A, IST.B, PROVA].forEach(dimentica); cContr = ''; pCorr = null;
+    for (const k of ESER.squat.CH) { cur[k].style.display = CH.includes(k) ? '' : 'none'; if (CH.includes(k)) { const i = cur[k].querySelector('input'); i.min = e.RANGE[k][0]; i.max = e.RANGE[k][1]; } }
+    document.querySelectorAll('#esercizi button').forEach(b => b.classList.toggle('on', b.dataset.e === n));
+    document.querySelectorAll('[data-es]').forEach(d => { d.style.display = d.dataset.es === n ? '' : 'none'; });
+    document.getElementById('colonne').textContent = ['tempo', ...CH].join(' | ');
+    document.getElementById('note').innerHTML = (n === 'stacco' ? NOTA_STACCO + '<br><br>' : '') + NOTA;
+    disegnaCopione(); aggiornaChiavi(); disegnaPassaggio(); disegnaPreset(); disegnaRegole(); disegnaArchivio();
+    tCorr = Math.min(e.t || 0, chiavi[chiavi.length - 1].t);
+    modo = e.modo; vaiA(tCorr); scegliModo(e.modo); vista(vistaCorr); evidenzia();
+    if (location.hash.slice(1) !== n && (location.hash || n !== 'squat')) try { history.replaceState(null, '', '#' + n); } catch (x) { }
+  }
+  document.querySelectorAll('#esercizi button').forEach(b => { b.onclick = () => { if (b.dataset.e !== es) cambiaEsercizio(b.dataset.e); }; });
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (ESER[h] && h !== es) cambiaEsercizio(h); });
+
+  // ----- archivio: copioni e preset salvati nel browser, esportabili in un file (formato descritto in FORMATO_COPIONE.md) -----
+  const FORMATO = 'laboratorio-movimento/1', CHIAVE = 'labMovimentoArchivio', MAX_RIGHE = 5000;
+  const ARCH = { copioni: [], preset: [] };
+  const elTesto = document.getElementById('archTesto');
+  const dire = (t, err) => { for (const id of ['archMsg', 'copMsg', 'preMsg']) { const e = document.getElementById(id); e.textContent = t; e.classList.toggle('err', !!err); } };
+  function salvaArchivio() { try { localStorage.setItem(CHIAVE, JSON.stringify(pacchetto())); return true; } catch (e) { return false; } }
+  const pacchetto = () => ({ formato: FORMATO, tipo: 'archivio', copioni: ARCH.copioni, preset: ARCH.preset });
+  const nomeOk = n => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  function pulisciRegole(e, r) {      // solo regole conosciute, dentro i limiti dei cursori
+    const out = { ...Object.values(PRESETS[e])[0] };
+    for (const q of REGOLE) { if (!q.k || !vale(q, e) || !r || !Object.prototype.hasOwnProperty.call(r, q.k)) continue;
+      const v = r[q.k]; if (q.scelte) { if (q.scelte.some(x => x[0] === v)) out[q.k] = v; } else if (typeof v === 'number' && Number.isFinite(v)) out[q.k] = clamp(v, q.min, q.max); }
+    return out;
+  }
+  function pulisciCopione(o) {
+    const e = o.esercizio; if (!Object.prototype.hasOwnProperty.call(ESER, e)) throw `esercizio "${e}" sconosciuto (servono squat o stacco)`;
+    const can = Array.isArray(o.canali) ? o.canali : ESER[e].CH, dove = ESER[e].CH.map(n => can.indexOf(n));
+    ESER[e].CH.forEach((n, i) => { if (dove[i] < 0 && n !== 'braccia') throw `manca il canale "${n}"`; });
+    if (!Array.isArray(o.righe) || o.righe.length < 2) throw 'servono almeno 2 righe';
+    if (o.righe.length > MAX_RIGHE) throw `troppe righe (massimo ${MAX_RIGHE})`;
+    const righe = o.righe.map((r, i) => {
+      if (!Array.isArray(r) || typeof r[0] !== 'number' || !Number.isFinite(r[0]) || r[0] < 0) throw `riga ${i + 1}: tempo non valido`;
+      return [r[0], ...ESER[e].CH.map((n, j) => { const v = dove[j] < 0 ? null : r[dove[j] + 1];
+        if (v === null || (v === 'terra' && e === 'stacco')) return v;
+        if (typeof v !== 'number' || !Number.isFinite(v)) throw `riga ${i + 1}: ${n} non è un numero`;
+        return clamp(v, ...ESER[e].RANGE[n]); })];
+    }).sort((a, b) => a[0] - b[0]);
+    if (righe[righe.length - 1][0] <= righe[0][0]) throw 'i tempi sono tutti uguali';
+    return { formato: FORMATO, tipo: 'copione', nome: nomeOk(o.nome) || 'Senza nome', esercizio: e, passaggio: ['fermate', 'continua'].includes(o.passaggio) ? o.passaggio : ESER_INTERP[e], canali: [...ESER[e].CH], righe };
+  }
+  function pulisciPreset(o) {
+    const e = o.esercizio; if (!Object.prototype.hasOwnProperty.call(ESER, e)) throw `esercizio "${e}" sconosciuto (servono squat o stacco)`;
+    if (!o.regole || typeof o.regole !== 'object') throw 'mancano le regole';
+    return { formato: FORMATO, tipo: 'preset', nome: nomeOk(o.nome) || 'Senza nome', esercizio: e, regole: pulisciRegole(e, o.regole) };
+  }
+  const copioneCorrente = nome => pulisciCopione({ nome, esercizio: es, passaggio: tipoPasso, canali: CH, righe: righe.map(r => [r.t, ...CH.map(n => r.v[n] === TERRA ? 'terra' : r.v[n])]) });
+  function usaCopione(o) {
+    if (o.esercizio !== es) cambiaEsercizio(o.esercizio);
+    usaRighe(daArray(o.righe.map(r => r.map(v => v === 'terra' ? TERRA : v))), o.passaggio);
+  }
+  const stesso = (a, b) => a.nome === b.nome && a.esercizio === b.esercizio;
+  function metti(lista, o) { const i = lista.findIndex(x => stesso(x, o)); if (i >= 0) lista[i] = o; else lista.push(o); }
+  function scarica(o, nome) {
+    const t = JSON.stringify(o, null, 1).replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (m, x) => '[' + x.replace(/\s*\n\s*/g, ' ') + ']');
+    elTesto.value = t;
+    const a = document.createElement('a'), u = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+    a.href = u; a.download = (nome.normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'copione') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    dire('File esportato. Se il download non parte (succede dentro claude.ai), copia il testo da "Archivio: esporta e importa".');
+  }
+  function disegnaLista(el, lista, usa) {
+    el.innerHTML = '';
+    const ora = lista.filter(o => o.esercizio === es);
+    if (!ora.length) { const p = document.createElement('div'); p.className = 'sub'; p.textContent = `Niente di salvato per ${es === 'squat' ? 'lo squat' : 'lo stacco'}.`; el.appendChild(p); }
+    for (const o of ora) {
+      const d = document.createElement('div'); d.className = 'arch';
+      const b = document.createElement('button'); b.textContent = o.nome; b.title = 'Usa'; b.onclick = () => { usa(o); dire(`"${o.nome}" caricato.`); };
+      const g = document.createElement('button'); g.textContent = 'Esporta'; g.onclick = () => scarica(o, `${o.tipo}-${o.esercizio}-${o.nome}`);
+      const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Elimina';
+      conferma(x, 'Elimina?', () => { lista.splice(lista.indexOf(o), 1); salvaArchivio(); disegnaArchivio(); dire(`"${o.nome}" eliminato.`); });
+      d.append(b, g, x); el.appendChild(d);
+    }
+  }
+  function disegnaArchivio() {
+    disegnaLista(document.getElementById('copLista'), ARCH.copioni, usaCopione);
+    disegnaLista(document.getElementById('preLista'), ARCH.preset, o => applicaPreset(scheda, o.nome, o.regole));
+    const n = (l, e) => l.filter(o => o.esercizio === e).length;
+    document.getElementById('archConta').textContent = `Copioni: ${n(ARCH.copioni, 'squat')} squat, ${n(ARCH.copioni, 'stacco')} stacco. Preset: ${n(ARCH.preset, 'squat')} squat, ${n(ARCH.preset, 'stacco')} stacco.`;
+  }
+  function salvaCon(campo, bottone, lista, crea, prima) {      // nome già usato: il pulsante chiede un secondo tocco
+    const inp = document.getElementById(campo), b = document.getElementById(bottone), t0 = b.textContent; let pronto = '';
+    const pulisci = () => { pronto = ''; b.textContent = t0; b.classList.remove('sicuro'); };
+    inp.oninput = pulisci;
+    inp.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+    b.onclick = () => {
+      const nome = nomeOk(inp.value); if (!nome) { dire('Scrivi prima un nome.', true); inp.focus(); return; }
+      try {
+        const o = crea(nome);
+        if (lista.some(x => stesso(x, o)) && pronto !== nome) { pronto = nome; b.textContent = 'Esiste già: sovrascrivi?'; b.classList.add('sicuro'); return; }
+        metti(lista, o); if (prima) prima(o); const ok = salvaArchivio(); pulisci(); inp.value = ''; disegnaArchivio();
+        dire(ok ? `"${nome}" salvato in questo browser.` : `"${nome}" c'è finché non chiudi la pagina: questo browser non permette di salvare. Esportalo.`, !ok);
+      } catch (e) { dire('Non salvato: ' + (e.message || e), true); }
+    };
+  }
+  salvaCon('copNome', 'copSalva', ARCH.copioni, n => { if (elErr.textContent) throw elErr.textContent; return copioneCorrente(n); });
+  salvaCon('preNome', 'preSalva', ARCH.preset, n => { if (PRESET[n]) throw `"${n}" è un preset di base, scegli un altro nome`; return pulisciPreset({ nome: n, esercizio: es, regole: cfg[scheda] }); }, o => { cfg[scheda].preset = o.nome; disegnaRegole(); });
+  function leggiPacchetto(t) {      // tutto o niente: se una voce è sbagliata non si importa nulla
+    const o = typeof t === 'string' ? JSON.parse(t) : t;
+    if (!o || typeof o !== 'object' || o.formato !== FORMATO) throw `non è un file del laboratorio (manca "formato": "${FORMATO}")`;
+    const voci = o.tipo === 'archivio' ? [...(o.copioni || []).map(x => ({ ...x, tipo: 'copione' })), ...(o.preset || []).map(x => ({ ...x, tipo: 'preset' }))] : [o];
+    return voci.map(v => { if (v.tipo === 'copione') return pulisciCopione(v); if (v.tipo === 'preset') return pulisciPreset(v); throw `tipo "${v.tipo}" sconosciuto`; });
+  }
+  function importa(t) {
+    try {
+      const voci = leggiPacchetto(t); let rinominate = 0;
+      for (const v of voci) {      // un nome già presente non sovrascrive: si aggiunge un numero
+        const l = v.tipo === 'copione' ? ARCH.copioni : ARCH.preset, n0 = v.nome; let i = 2;
+        const preso = () => l.some(x => stesso(x, v)) || (v.tipo === 'preset' && PRESETS[v.esercizio][v.nome]);
+        if (l.some(x => JSON.stringify(x) === JSON.stringify(v))) continue;
+        while (preso()) { v.nome = `${n0} (${i++})`; rinominate++; } l.push(v);
+      }
+      const ok = salvaArchivio(); disegnaArchivio();
+      if (voci.length === 1) { if (voci[0].tipo === 'copione') usaCopione(voci[0]); else { if (voci[0].esercizio !== es) cambiaEsercizio(voci[0].esercizio); applicaPreset(scheda, voci[0].nome, voci[0].regole); } }
+      dire((voci.length === 1 ? `"${voci[0].nome}" importato e caricato.` : `${voci.length} voci importate.`) + (rinominate ? ' I nomi già usati hanno un numero in più.' : '') + (ok ? '' : ' Questo browser non permette di salvare: spariscono alla chiusura.'));
+      return true;
+    } catch (e) { dire('Non importato: ' + (e instanceof SyntaxError ? 'il testo non è JSON valido' : e.message || e), true); return false; }
+  }
+  document.getElementById('archTutto').onclick = () => scarica(pacchetto(), 'archivio-laboratorio');
+  document.getElementById('archCopia').onclick = async () => { const t = JSON.stringify(pacchetto(), null, 1); if (!elTesto.value.trim()) elTesto.value = t; try { await navigator.clipboard.writeText(elTesto.value); dire('Testo copiato.'); } catch (e) { elTesto.select(); dire('Copia non permessa qui: il testo è selezionato, copialo a mano.', true); } };
+  document.getElementById('archIncolla').onclick = () => { if (elTesto.value.trim()) importa(elTesto.value); else dire('Incolla prima il testo nel riquadro.', true); };
+  const elFile = document.getElementById('archFile');
+  document.getElementById('archApri').onclick = () => elFile.click();
+  elFile.onchange = async () => { const f = elFile.files[0]; elFile.value = ''; if (!f) return; if (f.size > 5e6) { dire('File troppo grande (massimo 5 MB).', true); return; } importa(await f.text()); };
+  try { const t = localStorage.getItem(CHIAVE); if (t) for (const v of leggiPacchetto(t)) (v.tipo === 'copione' ? ARCH.copioni : ARCH.preset).push(v); } catch (e) { try { localStorage.setItem(CHIAVE + '_illeggibile', localStorage.getItem(CHIAVE)); } catch (x) { } dire('L\'archivio salvato in questo browser non si legge: ne ho tenuta una copia a parte.', true); }
+
+  function avvia() { velocita(UI.vel ?? 1); adatta(); cambiaEsercizio(ESER[location.hash.slice(1)] ? location.hash.slice(1) : 'squat'); tPrec = performance.now(); }
+
   window.squat = {
+    esercizio: n => { if (n) cambiaEsercizio(n); return es; }, velocita: v => { if (v) velocita(v); return vel; }, archivio: () => ARCH, importa, esportaCopione: () => copioneCorrente('prova'), usaCopione, ESER, pulisciRegole,
     centro: D.centro, R0, cfg, PRESET, chiavi: () => chiavi, vista, vistaSu, vistaVideo, vaiA, inPlay,
     modo: scegliModo, preset: (k, n) => { Object.assign(cfg[k], PRESET[n], { preset: n }); disegnaRegole(); rifai(); },
     imposta: (k, o) => { Object.assign(cfg[k], o, { preset: null }); disegnaRegole(); rifai(); },
+    prova: (g, t) => posaTutto({ ginocchio: g, tronco: t }), contributi: (o = {}) => contributi({ ...cfg.A, ...o }), profilo: i => [profiloGambe.dbg.zt[i], profiloGambe.dbg.teso[i]],
     get misure() { return IST.A.misure; }, scap: SCAP, escl: o => { Object.assign(ESCL, o); IST.A._limT = null; rifai(); }, barra0: (k, c = {}) => ['dx', 'sx'].map(s => BARRA[k](s, c).P.toArray()), centro: () => D.centro, mano0: () => ({ polso0: MANO.dx.polso0, dev0: MANO.dx.dev0, ang: MANO.dx.dita.map(d => d.riposo) }), scan: () => { IST.A._dbgScan = []; IST.A._th = {}; rifai(); const r = IST.A._dbgScan; IST.A._dbgScan = null; return r; }, posti: () => Object.fromEntries(Object.entries(IST.A.posti).map(([k, v]) => [k, v.toArray()])), misureB: () => IST.B.misure,
     segmenti: () => Object.fromEntries(Object.entries(IST.A.SEG).map(([k, g]) => [k, g.children.map(m => m.userData.f)])),
     matrici: (k = 'A') => Object.fromEntries(Object.entries(IST[k].SEG).map(([n, g]) => [n, g.matrix.elements.slice()])),
   };
+  avvia();
+  (function ciclo() {
+    const ora = performance.now(), dt = (ora - tPrec) / 1000; tPrec = ora;
+    if (play) vaiA((tCorr + dt * vel) % Math.max(0.01, chiavi[chiavi.length - 1].t));
+    controls.update(); disegna(); requestAnimationFrame(ciclo);
+  })();
 })();
 
 </script>
