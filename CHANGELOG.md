@@ -2,6 +2,12 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Pannello e barra di riproduzione regolabili
+
+- Richiesta: rendere regolabili le dimensioni del pannello, nascondibili le etichette a schermo e la barra di riproduzione, con posizione scelta dall'utente.
+- `pagina/laboratorio_modello.html` e `pagina/laboratorio.js`: aggiunta la sezione `Schermo e controlli`. Su computer si regola la larghezza del pannello; su telefono la quota verticale della scena. Etichette, misure/HUD e barra di riproduzione hanno interruttori; la barra può stare in alto, in basso, a sinistra o a destra (su telefono i lati ricadono in basso per mantenere i controlli usabili). Le preferenze sono salvate in `localStorage`.
+- Verifiche: ricostruiti `index.html` e `pagina/laboratorio.html`; `node --check pagina/laboratorio.js`; Chromium a 1280×800 e 390×844, nessun errore JavaScript né overflow orizzontale.
+
 ## 10 dicembre 2026 — Sbarra che scivola in avanti nello stacco
 
 - Richiesta: quando la caviglia impostata nel copione porta la tibia contro la sbarra a terra, consentire alla sbarra di scorrere in avanti e avvisare l'utente.

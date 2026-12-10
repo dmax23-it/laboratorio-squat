@@ -1586,6 +1586,34 @@
   const salvaUI = () => { try { localStorage.setItem('labSquatUI', JSON.stringify(UI)); } catch (e) { } };
   UI.aperte = UI.aperte || { vista: true, movimento: true, regole: true };
   if (UI.aperte.contributi === undefined) UI.aperte.contributi = true;
+  if (UI.aperte.schermo === undefined) UI.aperte.schermo = false;
+  if (UI.panelWidth === undefined) UI.panelWidth = 340;
+  if (UI.stageHeight === undefined) UI.stageHeight = 70;
+  if (UI.etichette === undefined) UI.etichette = true;
+  if (UI.hud === undefined) UI.hud = true;
+  if (UI.tempo === undefined) UI.tempo = true;
+  if (!['bottom', 'top', 'left', 'right'].includes(UI.tempoPos)) UI.tempoPos = 'bottom';
+  function aggiornaSchermo() {
+    const root = document.documentElement, pw = clamp(Number(UI.panelWidth) || 340, 260, 520), sh = clamp(Number(UI.stageHeight) || 70, 55, 85);
+    root.style.setProperty('--panel-width', pw + 'px'); root.style.setProperty('--stage-height', sh + 'dvh');
+    const e = document.getElementById('etichette'), h = document.getElementById('hud'), t = document.getElementById('tempo');
+    if (e) e.style.display = UI.etichette ? '' : 'none';
+    if (h) h.style.display = UI.hud ? '' : 'none';
+    if (t) { t.style.display = UI.tempo ? '' : 'none'; t.classList.remove('tempo-top', 'tempo-left', 'tempo-right'); if (UI.tempoPos !== 'bottom') t.classList.add('tempo-' + UI.tempoPos); }
+    const set = (id, text, on) => { const b = document.getElementById(id); if (b) { b.textContent = text; b.classList.toggle('on', on); } };
+    set('etichetteSw', 'Etichette: ' + (UI.etichette ? 'sì' : 'no'), UI.etichette);
+    set('hudSw', 'Misure: ' + (UI.hud ? 'sì' : 'no'), UI.hud);
+    set('tempoSw', 'Barra: ' + (UI.tempo ? 'visibile' : 'nascosta'), UI.tempo);
+    const pv = document.getElementById('panelWidthV'), sv = document.getElementById('stageHeightV'), ps = document.getElementById('panelWidth'), ss = document.getElementById('stageHeight'), tp = document.getElementById('tempoPos');
+    if (pv) pv.textContent = pw + ' px'; if (sv) sv.textContent = sh + '%'; if (ps) ps.value = pw; if (ss) ss.value = sh; if (tp) tp.value = UI.tempoPos;
+  }
+  document.getElementById('panelWidth').oninput = e => { UI.panelWidth = +e.target.value; salvaUI(); aggiornaSchermo(); adatta(); };
+  document.getElementById('stageHeight').oninput = e => { UI.stageHeight = +e.target.value; salvaUI(); aggiornaSchermo(); adatta(); };
+  document.getElementById('etichetteSw').onclick = () => { UI.etichette = !UI.etichette; salvaUI(); aggiornaSchermo(); };
+  document.getElementById('hudSw').onclick = () => { UI.hud = !UI.hud; salvaUI(); aggiornaSchermo(); };
+  document.getElementById('tempoSw').onclick = () => { UI.tempo = !UI.tempo; salvaUI(); aggiornaSchermo(); };
+  document.getElementById('tempoPos').onchange = e => { UI.tempoPos = e.target.value; salvaUI(); aggiornaSchermo(); };
+  aggiornaSchermo();
   function apribile(el, k) {      // <details> che ricorda se è aperto
     el.open = !!UI.aperte[k];
     el.addEventListener('toggle', () => { UI.aperte[k] = el.open; salvaUI(); });

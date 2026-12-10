@@ -14,7 +14,7 @@
   #app { display: flex; height: 100%; }
   #stage { position: relative; flex: 1; min-width: 0; }
   #stage canvas { display: block; width: 100%; height: 100%; }
-  #pannello { width: 340px; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 14px 48px; }
+  #pannello { width: var(--panel-width, 340px); background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 14px 48px; }
   h1 { font-size: 16px; margin: 0 0 4px; }
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 0 8px; }
   .sub { color: var(--muted); font-size: 12px; }
@@ -47,6 +47,11 @@
   #tempo .velRiga input { flex: 1; width: 60px; }
   #tempo .velRiga label { font-size: 11px; color: var(--muted); }
   #tempo #velUno { min-width: 60px; color: #f2c814; }
+  #tempo.tempo-top { top: 12px; bottom: auto; }
+  #tempo.tempo-left, #tempo.tempo-right { top: 50%; bottom: auto; right: auto; width: min(250px, 42%); transform: translateY(-50%); grid-template-columns: 1fr; }
+  #tempo.tempo-left { left: 12px; }
+  #tempo.tempo-right { left: auto; right: 12px; }
+  #tempo.tempo-left .velRiga, #tempo.tempo-right .velRiga { grid-column: auto; }
   @media (max-width: 1100px) {
     #tempo { grid-template-columns: auto minmax(30px, 1fr) auto; gap: 6px; }
     #tempo .velRiga { grid-column: 1 / -1; }
@@ -57,7 +62,7 @@
   #stage canvas { touch-action: none; }
   @media (max-width: 760px) {      /* telefono: scena sopra, comandi sotto che scorrono */
     #app { flex-direction: column; }
-    #stage { flex: none; height: 70dvh; }
+    #stage { flex: none; height: var(--stage-height, 70dvh); }
     #pannello { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px calc(40px + env(safe-area-inset-bottom));
       -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     button { min-height: 44px; padding: 8px 12px; font-size: 14px; }
@@ -75,10 +80,17 @@
     #tempo input[type=range] { height: 28px; }
     #tempo input[type=range]::-webkit-slider-runnable-track { height: 4px; }
     #tempo input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; border-width: 1px; }
+    #tempo.tempo-left, #tempo.tempo-right { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; transform: none; }
+    #tempo.tempo-top { top: 8px; bottom: auto; left: 8px; right: 8px; }
     #hud { left: 8px; top: 40px; padding: 5px 8px; font-size: 11px; }
     #etichette { top: 6px; } #etichette div { font-size: 11px; }
     table { font-size: 12px; }
   }
+  .schermoGrid { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; align-items: center; }
+  .schermoGrid label { font-size: 13px; }
+  .schermoGrid input[type=range] { grid-column: 1 / -1; }
+  .schermoGrid select { min-width: 0; background: #262b33; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font: inherit; }
+  .schermoGrid .bottoni { grid-column: 1 / -1; }
   .schede { display: flex; gap: 0; margin-top: 4px; }
   .schede button { flex: 1; border-radius: 0; }
   .schede button:first-child { border-radius: 6px 0 0 6px; } .schede button:last-child { border-radius: 0 6px 6px 0; }
@@ -215,6 +227,24 @@
       <div class="bottoni" id="modi"></div>
       <div class="sez">Vista</div>
       <div class="bottoni" id="viste"></div>
+    </details>
+
+    <details class="fam" data-k="schermo"><summary>Schermo e controlli</summary>
+      <div class="sub">Le preferenze restano salvate in questo browser.</div>
+      <div class="sez">Dimensione del pannello</div>
+      <div class="schermoGrid">
+        <label for="panelWidth">Larghezza su computer</label><b id="panelWidthV">340 px</b>
+        <input id="panelWidth" type="range" min="260" max="520" step="10" value="340">
+        <label for="stageHeight">Altezza scena su telefono</label><b id="stageHeightV">70%</b>
+        <input id="stageHeight" type="range" min="55" max="85" step="1" value="70">
+      </div>
+      <div class="sez">Elementi della scena</div>
+      <div class="bottoni"><button id="etichetteSw" type="button">Etichette: sì</button><button id="hudSw" type="button">Misure: sì</button></div>
+      <div class="sez">Barra di riproduzione</div>
+      <div class="schermoGrid">
+        <label for="tempoPos">Posizione</label><select id="tempoPos"><option value="bottom">In basso</option><option value="top">In alto</option><option value="left">A sinistra</option><option value="right">A destra</option></select>
+        <div class="bottoni"><button id="tempoSw" type="button">Barra visibile</button></div>
+      </div>
     </details>
 
     <details class="fam" data-k="contributi" data-es="stacco"><summary>Quanto contribuiscono schiena e scapole</summary>
