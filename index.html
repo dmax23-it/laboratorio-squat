@@ -1346,6 +1346,9 @@
       return { Mtal, Mg, Mf, Rg, fl: flc };
     };
     const ecc = (v, lo, hi) => v < lo ? lo - v : v > hi ? v - hi : 0;
+    // Nel copione il ginocchio è un ingresso del modello: questo peso è solo numerico
+    // e serve a scegliere la posa coerente quando la chiusura ha più soluzioni vicine.
+    const pesoGinCopione = Number.isFinite(flVoluta) ? 20 : 0;
     const res = x => {
       const k = catena(x), h = g.H.clone().applyMatrix4(k.Mf).sub(H);
       let rk = 0;
@@ -1355,7 +1358,7 @@
         if (peso > 0 && oh.length() > 1e-6) rk = 2 * peso * deg(Math.atan2(new V3().crossVectors(meta, oh).y, meta.dot(oh)));
       }
       // equazioni (anca raggiunta, direzione del ginocchio) quasi rigide; la lassità costa poco ma si usa solo se serve
-      return [20 * h.x, 20 * h.y, 20 * h.z, 2 * rk, 100 * ecc(x[1], bLo, bHi), 100 * ecc(x[2], 0, 150), 0.25 * x[3], 100 * ecc(x[3], -lax, lax), 100 * ecc(-x[0], -90, dmax), 3 * (x[4] - K_MESO * Math.max(0, -x[0])), 100 * ecc(x[4], -1, mmax)];
+      return [20 * h.x, 20 * h.y, 20 * h.z, 2 * rk, pesoGinCopione * (x[2] - flVoluta), 100 * ecc(x[1], bLo, bHi), 100 * ecc(x[2], 0, 150), 0.25 * x[3], 100 * ecc(x[3], -lax, lax), 100 * ecc(-x[0], -90, dmax), 3 * (x[4] - K_MESO * Math.max(0, -x[0])), 100 * ecc(x[4], -1, mmax)];
     };
     const costo = x => res(x).reduce((t, v) => t + v * v, 0);
     // Il minimo può avere più bacini di attrazione vicino all'estensione del ginocchio.
@@ -1491,7 +1494,7 @@
         ist._cc = ist._cc || {};
         const x0 = ist._cc[s] || [0, 0, flessioneDaDistanza(tb[s], H.distanceTo(A)), 0, 0];
         const meta = c.guida === 'punta' ? pole.clone().applyAxisAngle(UP, (s === 'dx' ? -1 : 1) * rad(c.ginPunta)) : null;
-        cc = catenaChiusa(g, s, c, tb[s], H, Pf[s], u, x0, meta, false, c.bilanciere === 'terra' ? p.ginocchio : null);
+        cc = catenaChiusa(g, s, c, tb[s], H, Pf[s], u, x0, meta, false, p.ginocchio);
         ist._cc[s] = cc.x; Lg = cc.Lg;
       } else Lg = costruisci(ginMeta);
       // --- astragalo ---

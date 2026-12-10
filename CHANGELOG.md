@@ -2,6 +2,13 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 10 dicembre 2026 — Stabilizzato il ginocchio nello squat
+
+- Richiesta: correggere i salti del ginocchio osservati da 0,57 s e da 4,85 s.
+- `pagina/laboratorio.js`: il risolutore della catena chiusa usa anche il ginocchio del copione come criterio numerico quando deve scegliere tra soluzioni geometriche vicine. Il criterio è deterministico e non usa il fotogramma precedente.
+- Verifiche: scansione ogni 0,01 s nei due intervalli; i salti di circa 4° sono scomparsi, nessuna inversione; stessa posa a 0,61 s raggiunta da percorsi temporali diversi identica; regressione dello stacco senza inversioni; nessun errore JavaScript.
+- Ricostruiti `index.html` e `pagina/laboratorio.html`. Nessun nuovo limite o valore anatomico.
+
 ## 10 dicembre 2026 — Stabilizzato il ginocchio nello stacco
 
 - Richiesta: eliminare il tremolio osservato intorno a 3,2–3,5 s nella discesa dello stacco.
