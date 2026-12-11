@@ -16,6 +16,13 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - Verifiche: tre controlli indipendenti su copione automatico e caviglia numerica; presa entro pochi millimetri, profilo aderente, nessun avviso di presa, nessun crash o errore JavaScript. Gli avvisi di baricentro fuori dal piede restano quando richiesti dalla configurazione.
 - Per annullare: revert del commit dedicato e ricostruzione con il comando abituale.
 
+## 11 dicembre 2026 — Guide degli angoli nello stacco
+
+- Richiesta: modificare la caviglia facendo adattare automaticamente gli altri angoli, senza salti o configurazioni paradossali.
+- `pagina/laboratorio.js`: aggiunta la regola `Angoli` con quattro guide (automatici, caviglia, ginocchio, tronco). La sbarra segue `profiloGambe`, la presa resta fissa e la transizione di sollevamento è anticipata in modo continuo.
+- Verifiche: quattro guide × equilibrio libero/vincolato, caviglia 15° e ginocchio 70°; nessun crash/NaN, presa chiusa, profilo aderente e variazioni monotone. Controllo visivo precedente confermato su default e copione numerico.
+- Per annullare: revert del commit dedicato e ricostruzione con il comando abituale.
+
 ## 10 dicembre 2026 — Sbarra vincolata al terreno quando la caviglia è imposta
 
 - Richiesta: cambiando il punto del piede, evitare che la sbarra dello stacco si sollevi dalla quota del pavimento o faccia crashare la pagina.

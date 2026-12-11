@@ -958,7 +958,7 @@
   // curve in partenza: gradi rispetto alla stazione eretta (+ flessione). "leggera": ogni curva trascina l'altra di una quota
   const curve = c => { const k = c.influenza === 'leggera' ? c.trascina / 100 : 0; return { lombare: c.retro + k * c.dorso, dorsale: c.dorso + k * c.retro }; };
   const STACCO0 = { limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 320, extrarot: 14,
-    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'copioneTronco' };
+    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'copioneTronco', guidaStacco: 'automatico' };
   const PRESETS = {
     squat: {
       'Rigido': { ...BAR_SQ, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
@@ -1955,10 +1955,12 @@
   const PROVA = { nome: 'A', SEG: new Proxy({}, { get: (o, k) => (o[k] = o[k] || { matrix: new M4() }) }), misure: {}, posti: {} };
   function posaStacco(p, ist, c) {
     aggiornaVolumi(ist, c); riferimento(c);
-    const cavObiettivo = c.cavigliaStacco === 'equilibrio' ? null : (p.t !== undefined ? cavigliaObiettivo(c, p.t) : Number.isFinite(p.caviglia) ? p.caviglia : null);
+    const regolaGuida = c.guidaStacco === 'caviglia' ? 'copioneTronco' : c.guidaStacco === 'ginocchio' ? 'equilibrio' : c.guidaStacco === 'tronco' ? 'copione' : c.cavigliaStacco;
+    const cGuida = regolaGuida === c.cavigliaStacco ? c : { ...c, cavigliaStacco: regolaGuida };
+    const cavObiettivo = regolaGuida === 'equilibrio' ? null : (p.t !== undefined ? cavigliaObiettivo(cGuida, p.t) : Number.isFinite(p.caviglia) ? p.caviglia : null);
     let gin = p.ginocchio, tr = p.tronco;
     const primoNumero = chiavi.find(k => (Number.isFinite(k.ginocchio) && k.ginocchio !== TERRA) || (Number.isFinite(k.tronco) && k.tronco !== TERRA));
-    const inizioSollevamento = primoNumero ? (primoNumero.t <= 1 ? primoNumero.t : Math.max(0.4, primoNumero.t - 1.6)) : Infinity;
+    const inizioSollevamento = primoNumero ? Math.max(0.2, primoNumero.t - 1.6) : Infinity;
     const partenzaTerra = p.t !== undefined && (!primoNumero || p.t <= inizioSollevamento + 1e-6);
     const inFaseSollevata = p.t !== undefined && primoNumero && p.t >= inizioSollevamento - 1e-6;
     const liftBlend = primoNumero && p.t !== undefined ? clamp((p.t - inizioSollevamento) / 1.2, 0, 1) : 0;
@@ -1966,15 +1968,15 @@
     let cav = cavObiettivo;
     if (p.t !== undefined) {
       const T = chiavi.map(k => k.t);
-      const G = chiavi.map(k => k.ginocchio === TERRA ? partenza(ist, c).g : k.ginocchio);
-      const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, c).t : troncoTerra(ist, c, G[i], Number.isFinite(k.caviglia) && c.cavigliaStacco !== 'equilibrio' ? k.caviglia : null)) : k.tronco);
+      const G = chiavi.map(k => k.ginocchio === TERRA ? partenza(ist, cGuida).g : k.ginocchio);
+      const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, cGuida).t : troncoTerra(ist, cGuida, G[i], Number.isFinite(k.caviglia) && regolaGuida !== 'equilibrio' ? k.caviglia : null)) : k.tronco);
       const passa = tipoPasso === 'continua' ? pchip : aFermate; gin = passa(T, G, p.t); tr = passa(T, Y, p.t);
-    } else { if (gin === TERRA) gin = partenza(ist, c).g; if (tr === TERRA) tr = troncoTerra(ist, c, gin, cav); }
+    } else { if (gin === TERRA) gin = partenza(ist, cGuida).g; if (tr === TERRA) tr = troncoTerra(ist, cGuida, gin, cav); }
     if (Number.isFinite(cavObiettivo) && p.t !== undefined && liftBlend < 1) {
       const auto = equilibraStacco(ist, cPosa, gin, tr, null).cav;
       cav = auto + liftBlend * (cavObiettivo - auto);
     }
-    if (Number.isFinite(cav) && c.cavigliaStacco === 'copioneTronco') {
+    if (Number.isFinite(cav) && regolaGuida === 'copioneTronco') {
       const q = compensaStacco(ist, cPosa, gin, cav, tr); gin = q.gin; tr = q.tr;
     }
     let r = equilibraStacco(ist, cPosa, gin, tr, cav); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
@@ -1982,7 +1984,7 @@
     if (Number.isFinite(cav) && r.y < yT - 1) ist.misure.sottoTerra = true;
     ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { caviglia: r.cav, ginocchio: gin, tronco: tr };
     ist.misure.corr_info = Number.isFinite(cav) ? { somma: 0, attivi: [], saturi: [] } : { somma: 1, attivi: ['caviglia'], saturi: [] };
-    Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: Number.isFinite(cav) && c.cavigliaStacco === 'copioneTronco' ? r.e : Number.isFinite(cav) ? undefined : r.e });
+    Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: Number.isFinite(cav) && regolaGuida === 'copioneTronco' ? r.e : Number.isFinite(cav) ? undefined : r.e });
     disegnaBaricentro(ist, c, r.b, r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT));
   }
   function posaModello(p, ist, c) {
@@ -2199,6 +2201,8 @@
     { k: 'astragalo', scelte: [['piede', 'Astragalo fermo col piede (rigido)'], ['cupola', 'Astragalo segue la tibia (v4)'], ['inman', 'Sottoastragalica sull\'asse di Inman']] },
     { k: 'stIncl', min: 20, max: 65, step: 1, nome: 'Asse sottoastragalica: inclinazione', fmt: gradi, se: c => c.astragalo === 'inman' },
     { k: 'stDev', min: 0, max: 45, step: 1, nome: 'Asse sottoastragalica: deviazione mediale', fmt: gradi, se: c => c.astragalo === 'inman' },
+    { es: 'stacco', k: 'guidaStacco', scelte: [['automatico', 'Angoli: automatici'], ['caviglia', 'Guida: caviglia (tibia)'], ['ginocchio', 'Guida: ginocchio'], ['tronco', 'Guida tronco']],
+      nota: 'La guida scelta resta fissa; gli altri angoli del copione si adattano per mantenere la sbarra aderente alla gamba e le braccia tese.' },
     { es: 'stacco', k: 'cavigliaStacco', scelte: [['equilibrio', 'Caviglia: dall’equilibrio'], ['copione', 'Caviglia: dal copione'], ['copioneTronco', 'Dal copione, il tronco compensa']] },
     { es: 'squat', sez: 'Bacino e colonna lombare', id: 'bacino', ries: c => c.retro ? `retroversione ${c.retro}°` : 'bacino fermo' },
     { es: 'squat', k: 'retro', min: 0, max: 30, step: 1, nome: 'Retroversione massima del bacino', fmt: gradi },
