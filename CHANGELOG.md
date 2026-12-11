@@ -106,3 +106,11 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - All'istante 0 la sbarra resta a terra quando la caviglia è numerica; nella fase successiva, con caviglia impostata, presa e verticale delle spalle vengono risolte insieme.
 - Celle vuote, `=` e `auto` della caviglia restano automatiche.
 - Ricostruiti i file HTML e verificati Chromium, presa/allineamento e assenza di errori JavaScript.
+
+## 11 dicembre 2026 — Caviglia guida e scorrimento stabile alla partenza
+
+- Corretto il caso dello slider caviglia a t=0: in `Guida: caviglia` il ginocchio viene cercato su tutto l'intervallo già esposto dal cursore (0–150°) e il tronco compensa, senza allargare la presa durante l'alzata.
+- La sbarra resta a terra con `terra | terra`; se necessario scorre solo in avanti lungo il profilo tibia–ginocchio–coscia e l'interfaccia mostra l'avviso di scorrimento.
+- La ricerca sceglie la posizione che minimizza direttamente la distanza delle mani dalla sbarra, oltre agli errori di altezza e simmetria. Non sono stati aggiunti limiti anatomici.
+- Verifiche: tre controlli indipendenti su caviglia 0°, 10°, 20°, 30° a t=0 e a 0,4/0,8 s; nessun crash, NaN o penetrazione del pavimento. La presa resta chiusa nei controlli visivi; il baricentro resta dentro il piede nei controlli numerici.
+- File ricostruiti: `index.html` e `pagina/laboratorio.html`. Per annullare, revert del commit che contiene questa sezione e ricostruzione con il comando abituale.
