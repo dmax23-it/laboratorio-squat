@@ -1735,21 +1735,36 @@
         ist._barra = new V3(Mr.x, y, z);
       }
       let barraScivola = 0;
-      if (cavigliaImpostata && !c._forzaSollevamento && (y > yTerra + 1 || (c._vincolaTerra && Math.abs(y - yTerra) > 1))) {
+      if (cavigliaImpostata && !c._forzaSollevamento && (y > yTerra + 1 || c._vincolaTerra)) {
         // Se la caviglia richiesta porta la sbarra fuori dalla quota del pavimento,
         // si cerca la presa alla quota del pavimento, anche quando si è sollevata.
         // L'eventuale differenza sagittale è lo scivolamento: parte dal primo contatto del profilo della gamba.
         y = yTerra; z = zTerra;
-        let q = provaBraccia(y, z);
-        for (let pass = 0; pass < 10 && !c._vincolaTerra; pass++) {
-          const dz = 40, q2 = provaBraccia(y, z + dz), der = (q2.err - q.err) / dz;
-          if (Math.abs(q.err) < 0.15 && Math.abs(q.dif) < 0.15) break;
-          const passo = Math.abs(der) > 1e-4 ? clamp(-q.err / der, -40, 40) : 40;
-          const nuovoZ = clamp(z + passo, zTerra, zTerra + 400);
-          if (Math.abs(nuovoZ - z) < 0.01) break;
-          z = nuovoZ;
-          q = provaBraccia(y, z);
+        // La derivata locale della portata perde affidabilità quando la tibia è
+        // molto avanti. Cerchiamo quindi direttamente la posizione in avanti
+        // che chiude meglio le due mani, senza arretrare mai la sbarra.
+        const costoPresa = q => Math.max(Math.abs(fin.dx?.k?.manca || 0), Math.abs(fin.sx?.k?.manca || 0));
+        let migliore = { z: zTerra, score: Infinity, q: null };
+        for (let zz = zTerra; zz <= zTerra + 1000; zz += 5) {
+          const qz = provaBraccia(y, zz);
+          const score = 10 * costoPresa(qz) + Math.abs(qz.err) + Math.abs(qz.dif);
+          if (score < migliore.score) migliore = { z: zz, score, q: qz };
+        }
+        z = migliore.z;
+        let q = migliore.q || provaBraccia(y, z);
+        // Rifinitura locale, mantenendo il limite di scorrimento in avanti.
+        for (let pass = 0; pass < 8; pass++) {
           ist._elv.dx = clamp(ist._elv.dx - q.dif / 2.6, -5, 5); ist._elv.sx = -ist._elv.dx;
+          q = provaBraccia(y, z);
+          if (Math.abs(q.err) < 0.15 && Math.abs(q.dif) < 0.15) break;
+          let bestZ = z, bestScore = 10 * costoPresa(q) + Math.abs(q.err) + Math.abs(q.dif);
+          for (const dz of [-20, -10, -5, 5, 10, 20]) {
+            const zz = clamp(z + dz, zTerra, zTerra + 1000), qz = provaBraccia(y, zz);
+            const score = 10 * costoPresa(qz) + Math.abs(qz.err) + Math.abs(qz.dif);
+            if (score < bestScore) { bestZ = zz; bestScore = score; q = qz; }
+          }
+          if (bestZ === z) break;
+          z = bestZ;
         }
         barraScivola = Math.max(0, z - zTerra);
         ist.misure.barra_scivola = barraScivola;
@@ -2126,7 +2141,7 @@
   let pCorr = null;
   function scriviCursori(p) { for (const n of CH) { cur[n].querySelector('input').value = p[n]; cur[n].querySelector('b').textContent = p[n].toFixed(1) + '°'; } }
   const effettiva = p => es === 'stacco' ? (modo === 'B' ? IST.B : IST.A).qEff : p;      // nello stacco una parte della posa la calcola il modello
-  function posaDaCursori() { const p = {}; for (const n of CH) p[n] = parseFloat(cur[n].querySelector('input').value); posaTutto(p); scriviCursori(effettiva(p)); }
+  function posaDaCursori() { const p = { t: tCorr, _manuale: true }; for (const n of CH) p[n] = parseFloat(cur[n].querySelector('input').value); posaTutto(p); scriviCursori(effettiva(p)); }
   // equilibrio: il baricentro (corpo + bilanciere) resta sul punto scelto del piede.
   // La correzione si divide tra bacino, tronco, caviglia e braccia nelle percentuali scelte; chi arriva al limite si ferma e il resto lo fanno gli altri.
   const PASSO = { spost: 10, tronco: 2, caviglia: 2, braccia: 5 };
@@ -2231,7 +2246,9 @@
   // Si prova anche il ginocchio del modello, senza introdurre nuovi limiti:
   // 0–150° è l'intervallo già usato dal cursore del copione.
   function compensaStacco(ist, c, gin0, cav, tr0) {
-    const candidati = [0, -10, 10, -20, 20, -40, 40, -60, 60, -80, 80].map(d => clamp(gin0 + d, 0, 150));
+    const candidati = c.guidaStacco === 'caviglia'
+      ? Array.from({ length: 151 }, (_, i) => i)
+      : [0, -10, 10, -20, 20, -30, 30, -40, 40, -60, 60, -80, 80].map(d => clamp(gin0 + d, 0, 150));
     let best = null;
     for (const gin of [...new Set(candidati)]) {
       const tr = troncoCompensaStacco(ist, c, gin, cav, tr0);
@@ -2271,7 +2288,7 @@
     aggiornaVolumi(ist, c); riferimento(c);
     const regolaGuida = c.guidaStacco === 'caviglia' ? 'copioneTronco' : c.guidaStacco === 'ginocchio' ? 'equilibrio' : c.guidaStacco === 'tronco' ? 'copione' : c.cavigliaStacco;
     const cGuida = regolaGuida === c.cavigliaStacco ? c : { ...c, cavigliaStacco: regolaGuida };
-    const cavObiettivo = regolaGuida === 'equilibrio' ? null : (p.t !== undefined ? cavigliaObiettivo(cGuida, p.t) : Number.isFinite(p.caviglia) ? p.caviglia : null);
+    const cavObiettivo = regolaGuida === 'equilibrio' ? null : p._manuale && Number.isFinite(p.caviglia) ? p.caviglia : (p.t !== undefined ? cavigliaObiettivo(cGuida, p.t) : Number.isFinite(p.caviglia) ? p.caviglia : null);
     let gin = p.ginocchio, tr = p.tronco;
     const primoNumero = chiavi.find(k => (Number.isFinite(k.ginocchio) && k.ginocchio !== TERRA) || (Number.isFinite(k.tronco) && k.tronco !== TERRA));
     const inizioSollevamento = primoNumero ? Math.max(0.2, primoNumero.t - 1.6) : Infinity;
@@ -2286,7 +2303,7 @@
       const Y = chiavi.map((k, i) => k.tronco === TERRA ? (k.ginocchio === TERRA ? partenza(ist, cGuida).t : troncoTerra(ist, cGuida, G[i], Number.isFinite(k.caviglia) && regolaGuida !== 'equilibrio' ? k.caviglia : null)) : k.tronco);
       const passa = tipoPasso === 'continua' ? pchip : aFermate; gin = passa(T, G, p.t); tr = passa(T, Y, p.t);
     } else { if (gin === TERRA) gin = partenza(ist, cGuida).g; if (tr === TERRA) tr = troncoTerra(ist, cGuida, gin, cav); }
-    if (Number.isFinite(cavObiettivo) && p.t !== undefined && liftBlend < 1) {
+    if (Number.isFinite(cavObiettivo) && !p._manuale && p.t !== undefined && liftBlend < 1) {
       const auto = equilibraStacco(ist, cPosa, gin, tr, null).cav;
       cav = auto + liftBlend * (cavObiettivo - auto);
     }
