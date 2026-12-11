@@ -1403,13 +1403,12 @@
       }
       // Quando la sbarra è sollevata segue la verticale del centro delle spalle.
       // La partenza resta invece libera di usare il punto di contatto a terra.
+      // Nel deadlift il vincolo primario è il contatto continuo con la gamba:
+      // la verticale delle spalle è diagnostica, non può spostare la sbarra fuori
+      // dal profilo tibia–ginocchio–coscia.
       if (c._forzaSollevamento && !c._vincolaTerra && y >= yTerra + 1 && fin) {
-        const allinea = clamp((c._liftBlend ?? 1) * 1.35, 0, 1);
         for (let pass = 0; pass < 5; pass++) {
-          const zPiombo = (fin.dx.S.z + fin.sx.S.z) / 2;
-          const dz = zPiombo - z;
-          if (Math.abs(dz) < 0.5) break;
-          z += dz * allinea;
+          z = zG(y);
           const q = provaBraccia(y, z);
           y = Math.max(limiteSollevata, y + clamp(q.err, -80, 80));
           ist._barra = new V3(Mr.x, y, z);

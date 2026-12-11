@@ -9,6 +9,13 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - Verifiche: ricostruzione, `node --check`, controlli indipendenti su copione automatico e numerico e controllo visivo Chromium. Nessun crash o errore JavaScript; terreno e traiettoria continui. Gli avvisi di presa/baricentro restano quando la configurazione scelta è geometricamente incompatibile.
 - Per annullare: revert del commit dedicato e ricostruzione con il comando abituale.
 
+## 11 dicembre 2026 — Sbarra aderente alla gamba e presa fissa
+
+- Richiesta: evitare che la sbarra si separi dalla tibia e rimuovere l'avviso di presa troppo stretta senza allargare la presa durante il movimento.
+- `pagina/laboratorio.js`: la sbarra resta su `profiloGambe` per tutta la traiettoria; rimossa la correzione diretta verso la verticale delle spalle e rimossa la presa adattiva dinamica.
+- Verifiche: tre controlli indipendenti su copione automatico e caviglia numerica; presa entro pochi millimetri, profilo aderente, nessun avviso di presa, nessun crash o errore JavaScript. Gli avvisi di baricentro fuori dal piede restano quando richiesti dalla configurazione.
+- Per annullare: revert del commit dedicato e ricostruzione con il comando abituale.
+
 ## 10 dicembre 2026 — Sbarra vincolata al terreno quando la caviglia è imposta
 
 - Richiesta: cambiando il punto del piede, evitare che la sbarra dello stacco si sollevi dalla quota del pavimento o faccia crashare la pagina.
