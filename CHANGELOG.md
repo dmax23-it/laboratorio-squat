@@ -114,3 +114,16 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - La ricerca sceglie la posizione che minimizza direttamente la distanza delle mani dalla sbarra, oltre agli errori di altezza e simmetria. Non sono stati aggiunti limiti anatomici.
 - Verifiche: tre controlli indipendenti su caviglia 0°, 10°, 20°, 30° a t=0 e a 0,4/0,8 s; nessun crash, NaN o penetrazione del pavimento. La presa resta chiusa nei controlli visivi; il baricentro resta dentro il piede nei controlli numerici.
 - File ricostruiti: `index.html` e `pagina/laboratorio.html`. Per annullare, revert del commit che contiene questa sezione e ricostruzione con il comando abituale.
+
+## 11 dicembre 2026 — Tre copioni di prova dello stacco
+
+- Aggiunti i copioni selezionabili `Squat`, `Hip hinge · tibie verticali` e `Partenza seduta → sculata`.
+- Restano compatibili con il formato esistente tempo–caviglia–ginocchio–tronco.
+- La traiettoria verticale bloccata dopo la partenza usa il calcolo iniziale deterministico; la sbarra non viene riposizionata in base alla storia dei fotogrammi.
+
+## 11 dicembre 2026 — Quota del bilanciere e posa iniziale
+
+- Aggiunto il canale opzionale `altezza` al copione dello stacco.
+- Ridotta la ricerca della posa a una ricerca locale; la quota è applicata prima della risoluzione delle braccia e la presa resta fissa.
+- All’istante 0 il bilanciere resta a terra e una ricerca locale del ginocchio richiude la catena rigida senza cambiare la larghezza della presa.
+- Ricostruiti `index.html` e `pagina/laboratorio.html`; verificati `node --check`, `git diff --check` e controlli Chromium senza errori console o crash.

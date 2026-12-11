@@ -253,7 +253,7 @@
     </details>
 
     <details class="fam" data-k="movimento"><summary>Movimento: copione e cursori</summary>
-      <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quegli angoli, in mezzo passa in modo graduale. Gradi; campo vuoto = stazione eretta. <span data-es="stacco"><b>terra</b> nel ginocchio e nel tronco = partenza con la sbarra a terra, calcolata dal modello. Caviglia, braccia e sbarra sono calcolate.</span> Tocca una riga per selezionarla, tocca di nuovo un numero per scriverlo.</div>
+      <div class="sub">Ogni riga è una divisione del movimento: a quel tempo lo scheletro ha quei valori, in mezzo passa in modo graduale. I valori articolari sono in gradi; l'altezza della sbarra è in millimetri sopra terra; il campo vuoto mantiene il calcolo automatico. <span data-es="stacco"><b>terra</b> nel ginocchio e nel tronco = partenza calcolata dal modello; <b>terra</b> o <b>0</b> nell'altezza = sbarra a terra.</span> Tocca una riga per selezionarla, tocca di nuovo un numero per scriverlo.</div>
       <div id="copTab"></div>
       <div class="bottoni" style="margin-top:8px">
         <button id="copQui">＋ Divisione al tempo attuale</button><button id="copFondo">＋ Divisione in fondo</button><button id="copReset">Ripristina il copione predefinito</button>
@@ -1663,11 +1663,14 @@
       // stacco: braccia tese e appese. L'altezza della sbarra è quella a cui arrivano le mani; avanti-indietro la sbarra sfiora la gamba.
       const presa = (c.presa > 0 ? c.presa : stile.presa) / 2, R = (c.sbarraMm || 29) / 2, comp = (c.compTess ?? 20) / 100;
       const zG = profiloGambe(SEG, c, R);
+      // Dopo il distacco la sbarra mantiene la coordinata sagittale della partenza.
+      const zProfilo = y => Number.isFinite(c._barraZFissa) ? c._barraZFissa : zG(y);
       ist._phi = ist._phi || { dx: stile.phi, sx: stile.phi }; ist._fb = ist._fb || { dx: new V3(0, -1, 0), sx: new V3(0, -1, 0) };
       ist._elv = ist._elv || { dx: 0, sx: 0 };      // presa mista: il braccio supinato è più lungo di qualche mm, la differenza la assorbono le spalle (1-2°)
       const cavigliaImpostata = Number.isFinite(p.caviglia) && c.cavigliaStacco !== 'equilibrio' && !p._autoCaviglia;
       const yTerra = altezzaTerra(c), zTerra = zG(yTerra);
-      let y = ist._barra ? ist._barra.y : C.S_dx ? C.S_dx.y - 600 : terra + 600, z = zG(y), fin = null, cg;
+      const quotaImpostata = Number.isFinite(c._altezzaBarra) ? yTerra + Math.max(0, c._altezzaBarra) : null;
+      let y = quotaImpostata !== null ? quotaImpostata : (ist._barra ? ist._barra.y : C.S_dx ? C.S_dx.y - 600 : terra + 600), z = zProfilo(y), fin = null, cg;
       const provaBraccia = (yy, zz) => {
         cg = { dx: cingolo('dx', ist._phi.dx), sx: cingolo('sx', ist._phi.sx) };
         let err = 0; fin = {};
@@ -1700,8 +1703,8 @@
         ist._barra = new V3(Mr.x, y, z);
         if (Math.abs(err) < 0.15 && Math.abs(dif) < 0.15 && pass > 1) break;
         ist._elv.dx = clamp(ist._elv.dx - dif / 2.6, -5, 5); ist._elv.sx = -ist._elv.dx;
-        y = Math.max(limiteSollevata, y + clamp(err, -150, 150));
-        z = zG(y);
+        y = quotaImpostata !== null ? quotaImpostata : Math.max(limiteSollevata, y + clamp(err, -150, 150));
+        z = zProfilo(y);
       }
       if (c._forzaSollevamento && c._liftBlend !== undefined && c._liftBlend < 1) {
         // La quota già risolta dalle braccia è la condizione primaria: interpolare
@@ -1710,14 +1713,14 @@
           const q = provaBraccia(y, z);
           if (Math.abs(q.err) < 0.15 && Math.abs(q.dif) < 0.15) break;
           ist._elv.dx = clamp(ist._elv.dx - q.dif / 2.6, -5, 5); ist._elv.sx = -ist._elv.dx;
-          y = Math.max(limiteSollevata, y + clamp(q.err, -80, 80));
-          z = zG(y);
+          y = quotaImpostata !== null ? quotaImpostata : Math.max(limiteSollevata, y + clamp(q.err, -80, 80));
+          z = zProfilo(y);
         }
         ist._barra = new V3(Mr.x, y, z);
       }
       if (c._forzaSollevamento && !c._vincolaTerra && y < yTerra + 2) {
         y = yTerra + 2;
-        z = zG(y);
+        z = zProfilo(y);
         provaBraccia(y, z);
         ist._barra = new V3(Mr.x, y, z);
       }
@@ -1728,9 +1731,9 @@
       // dal profilo tibia–ginocchio–coscia.
       if (c._forzaSollevamento && !c._vincolaTerra && y >= yTerra + 1 && fin) {
         for (let pass = 0; pass < 5; pass++) {
-          z = zG(y);
+          z = zProfilo(y);
           const q = provaBraccia(y, z);
-          y = Math.max(limiteSollevata, y + clamp(q.err, -80, 80));
+          y = quotaImpostata !== null ? quotaImpostata : Math.max(limiteSollevata, y + clamp(q.err, -80, 80));
           ist._barra = new V3(Mr.x, y, z);
         }
       }
@@ -1741,7 +1744,7 @@
         ist._barra = new V3(Mr.x, y, z);
       }
       let barraScivola = 0;
-      if (cavigliaImpostata && !c._forzaSollevamento && (y > yTerra + 1 || c._vincolaTerra)) {
+      if (cavigliaImpostata && !c._forzaSollevamento && !Number.isFinite(c._altezzaBarra) && (y > yTerra + 1 || c._vincolaTerra)) {
         // Se la caviglia richiesta porta la sbarra fuori dalla quota del pavimento,
         // si cerca la presa alla quota del pavimento, anche quando si è sollevata.
         // L'eventuale differenza sagittale è lo scivolamento: parte dal primo contatto del profilo della gamba.
@@ -2001,9 +2004,9 @@
     squat: { nome: 'Squat', CH: ['caviglia', 'ginocchio', 'tronco', 'braccia'], modo: 'fantasma', tipoPasso: 'fermate', cfg: { ...cfg },
       DEF: [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] } },
-    stacco: { nome: 'Stacco', CH: ['caviglia', 'ginocchio', 'tronco'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
+    stacco: { nome: 'Stacco', CH: ['caviglia', 'ginocchio', 'tronco', 'altezza'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
       DEF: [[0, null, TERRA, TERRA], [0.8, null, 72, 71], [2, null, 25, 64], [2.8, null, 12, 34], [3.6, null, 0, null], [4.6, null, 0, null], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, TERRA, TERRA], [8, null, TERRA, TERRA]],
-      RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 95] } },
+      RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 95], altezza: [0, 1000] } },
   };
   const ESER_INTERP = { squat: 'fermate', stacco: 'continua' };
   // Tre esempi costruiti solo con il formato attuale del copione (tempo + caviglia, ginocchio, tronco).
@@ -2017,7 +2020,9 @@
     ]
   };
   let es = 'squat', CH = ESER.squat.CH, tipoPasso = ESER.squat.tipoPasso;      // tipoPasso: come si passa da una divisione all'altra ('fermate' o 'continua')
-  const daArray = (a, CH = ESER[es].CH) => a.map(r => ({ t: r[0], v: Object.fromEntries(CH.map((n, j) => [n, r[j + 1]])) }));
+  // I copioni dello stacco precedenti all'altezza avevano tre valori dopo il tempo.
+  // La colonna opzionale mancante resta vuota (= quota calcolata come prima).
+  const daArray = (a, CH = ESER[es].CH) => a.map(r => ({ t: r[0], v: Object.fromEntries(CH.map((n, j) => [n, r[j + 1] === undefined ? null : r[j + 1]])) }));
   let righe = daArray(ESER.squat.DEF), chiavi = [], sel = -1;
   const elTab = document.getElementById('copTab'), elCop = document.getElementById('copione'), elErr = document.getElementById('errore');
   const num = x => x === null ? '' : x === TERRA ? 'terra' : String(+x.toFixed(2));
@@ -2029,7 +2034,9 @@
     if (righe.length < 2) errori.push('servono almeno 2 divisioni');
     elErr.textContent = errori.join(' · ');
     if (errori.length) return false;
-    chiavi = righe.map(r => ({ t: r.t, ...Object.fromEntries(CH.map(n => [n, r.v[n] === null ? (es === 'stacco' && n === 'caviglia' ? TERRA : R0[n]) : r.v[n]])) })).sort((a, b) => a.t - b.t);
+    chiavi = righe.map(r => ({ t: r.t, ...Object.fromEntries(CH.map(n => [n,
+      r.v[n] === null ? (es === 'stacco' && n === 'caviglia' ? TERRA : n === 'altezza' ? null : R0[n]) :
+        (es === 'stacco' && n === 'altezza' && r.v[n] === TERRA ? 0 : r.v[n])])) })).sort((a, b) => a.t - b.t);
     document.getElementById('scrub').max = chiavi[chiavi.length - 1].t;
     if (document.activeElement !== elCop) elCop.value = testo();
     return true;
@@ -2049,7 +2056,7 @@
     sel = i; inPlay(false);
     if (i >= 0) vaiA(righe[i].t); else evidenzia();
   }
-  const UNITA = { caviglia: '°', ginocchio: '°', tronco: '°', braccia: '°' };
+  const UNITA = { caviglia: '°', ginocchio: '°', tronco: '°', braccia: '°', altezza: ' mm' };
   function disegnaCopione() {
     if (elCur.parentElement === elTab) { document.getElementById('curNota').after(elCur); elCur.classList.remove('dentro'); }
     elTab.innerHTML = `<div class="cr int"><span>tempo s</span>${CH.map(n => `<span>${n}</span>`).join('')}<span></span></div>`; elTab.style.setProperty('--nc', CH.length);
@@ -2079,7 +2086,11 @@
     });
     if (uiPronta) aggiornaBraccia();
   }
-  function valoreRiga(n, x) { return es === 'stacco' && n === 'caviglia' ? Math.round(x * 2) / 2 : Math.abs(x - R0[n]) < 0.05 ? null : Math.round(x * 2) / 2; }
+  function valoreRiga(n, x) {
+    if (es === 'stacco' && n === 'caviglia') return Math.round(x * 2) / 2;
+    if (es === 'stacco' && n === 'altezza') return Math.max(0, Math.round(x));
+    return Math.abs(x - R0[n]) < 0.05 ? null : Math.round(x * 2) / 2;
+  }
   document.getElementById('copQui').onclick = () => {
     const t = Math.round(tCorr * 100) / 100, gia = righe.findIndex(r => Math.abs(r.t - t) < 0.005);
     if (gia >= 0) { seleziona(gia); return; }
@@ -2116,21 +2127,29 @@
     const a = chiavi[i], b = chiavi[i + 1];
     const x = liscio(clamp((t - a.t) / Math.max(b.t - a.t, 1e-6), 0, 1)), p = { t };
     if (tipoPasso === 'continua' && es === 'squat') { const T = chiavi.map(k => k.t); CH.forEach(n => p[n] = pchip(T, chiavi.map(k => k[n]), t)); }
-    else CH.forEach(n => p[n] = a[n] + (b[n] - a[n]) * x);
+    else CH.forEach(n => {
+      if (es === 'stacco' && n === 'altezza') {
+        const aa = Number.isFinite(a[n]) ? a[n] : null, bb = Number.isFinite(b[n]) ? b[n] : null;
+        p[n] = aa === null && bb === null ? null : aa === null ? bb : bb === null ? aa : aa + (bb - aa) * x;
+      } else p[n] = a[n] + (b[n] - a[n]) * x;
+    });
     return p;
   }
 
   // ----- cursori -----
-  const NOMI = { caviglia: 'Caviglia (tibia in avanti)', ginocchio: 'Ginocchio (flessione)', tronco: 'Tronco (inclinazione)', braccia: 'Braccia (in avanti)' };
+  const NOMI = { caviglia: 'Caviglia (tibia in avanti)', ginocchio: 'Ginocchio (flessione)', tronco: 'Tronco (inclinazione)', braccia: 'Braccia (in avanti)', altezza: 'Altezza sbarra' };
   const elCur = document.getElementById('cursori'), cur = {};
-  for (const n of ESER.squat.CH) {
+  for (const n of [...ESER.squat.CH, 'altezza']) {
     const d = document.createElement('div'); d.className = 'cursore';
-    d.innerHTML = `<label>${NOMI[n]}<b></b></label><input type="range" min="${ESER.squat.RANGE[n][0]}" max="${ESER.squat.RANGE[n][1]}" step="0.5">`;
+    d.dataset.es = 'stacco';
+    const range = ESER.squat.RANGE[n] || ESER.stacco.RANGE[n];
+    d.innerHTML = `<label>${NOMI[n]}<b></b></label><input type="range" min="${range[0]}" max="${range[1]}" step="${n === 'altezza' ? 1 : 0.5}">`;
     const descrizione = {
       caviglia: 'Inclinazione della tibia richiesta dal copione. La posa effettiva può essere adattata dai vincoli della caviglia e dall’equilibrio.',
       ginocchio: 'Flessione del ginocchio richiesta nella divisione selezionata del copione. I vincoli del modello possono modificare la posa effettiva.',
       tronco: 'Inclinazione del tronco richiesta dal copione. Nello stacco il riferimento è la linea anche–T1; l’assetto di partenza può essere calcolato con il valore terra.',
-      braccia: 'Posizione delle braccia senza bilanciere. Con la sbarra la presa determina la posizione delle mani e questo comando viene ignorato.'
+      braccia: 'Posizione delle braccia senza bilanciere. Con la sbarra la presa determina la posizione delle mani e questo comando viene ignorato.',
+      altezza: 'Quota della sbarra in millimetri sopra il terreno. Vuoto = quota calcolata come prima; 0 o terra = sbarra a terra.'
     };
     d.querySelector('label').appendChild(pulsanteInfo(NOMI[n], descrizione[n]));
     cur[n] = d; elCur.appendChild(d);
@@ -2155,7 +2174,7 @@
   disegnaCopione(); aggiornaChiavi();
   document.getElementById('avvisiSw').onclick = () => { UI.avvisi = UI.avvisi === false; salvaUI(); aggiornaMisure(); };
   let pCorr = null;
-  function scriviCursori(p) { for (const n of CH) { cur[n].querySelector('input').value = p[n]; cur[n].querySelector('b').textContent = p[n].toFixed(1) + '°'; } }
+  function scriviCursori(p) { for (const n of CH) { const v = Number.isFinite(p[n]) ? p[n] : null; cur[n].querySelector('input').value = v === null ? '' : v; cur[n].querySelector('b').textContent = v === null ? 'auto' : v.toFixed(n === 'altezza' ? 0 : 1) + (UNITA[n] || '°'); } }
   const effettiva = p => es === 'stacco' ? (modo === 'B' ? IST.B : IST.A).qEff : p;      // nello stacco una parte della posa la calcola il modello
   function posaDaCursori() { const p = { t: tCorr, _manuale: true }; for (const n of CH) p[n] = parseFloat(cur[n].querySelector('input').value); posaTutto(p); scriviCursori(effettiva(p)); }
   // equilibrio: il baricentro (corpo + bilanciere) resta sul punto scelto del piede.
@@ -2311,7 +2330,17 @@
     const partenzaTerra = p.t !== undefined && (!primoNumero || p.t <= inizioSollevamento + 1e-6);
     const inFaseSollevata = p.t !== undefined && primoNumero && p.t >= inizioSollevamento - 1e-6;
     const liftBlend = primoNumero && p.t !== undefined ? clamp((p.t - inizioSollevamento) / 1.2, 0, 1) : 0;
-    const cPosa = { ...c, ...(partenzaTerra ? { _vincolaTerra: true } : {}), ...(inFaseSollevata ? { _forzaSollevamento: true, _liftBlend: liftBlend } : {}) };
+    let zIniziale;
+    if (p.t !== undefined && c.bilanciere === 'terra') {
+      // Ricostruisce la partenza in modo indipendente dal fotogramma precedente.
+      // La sbarra può poi mantenere questa coordinata sagittale durante il lift.
+      const c0 = { ...c, _vincolaTerra: true, ...(Number.isFinite(p.altezza) ? { _altezzaBarra: Math.max(0, p.altezza) } : {}) }, p0 = partenza(ist, c0);
+      const cav0 = c0.cavigliaStacco === 'equilibrio' ? null : cavigliaCopione(c0, 0);
+      equilibraStacco(ist, c0, p0.g, p0.t, cav0);
+      zIniziale = ist._barra?.z;
+    }
+    const altezzaBarra = Number.isFinite(p.altezza) ? Math.max(0, p.altezza) : null;
+    const cPosa = { ...c, ...(altezzaBarra !== null ? { _altezzaBarra: altezzaBarra } : {}), ...(partenzaTerra && altezzaBarra === null ? { _vincolaTerra: true } : {}), ...(inFaseSollevata && altezzaBarra === null ? { _forzaSollevamento: true, _liftBlend: liftBlend } : {}), ...(Number.isFinite(zIniziale) ? { _barraZFissa: zIniziale } : {}) };
     let cav = cavObiettivo;
     if (p.t !== undefined) {
       const T = chiavi.map(k => k.t);
@@ -2326,10 +2355,39 @@
     if (Number.isFinite(cav) && regolaGuida === 'copioneTronco') {
       const q = compensaStacco(ist, cPosa, gin, cav, tr); gin = q.gin; tr = q.tr;
     }
+    if (partenzaTerra && altezzaBarra === null && p.t <= 1e-6) {
+      // La compensazione dell'equilibrio può aver cambiato il tronco: si
+      // richiude ora la catena rigida sulla sbarra a terra, senza i flag che
+      // fissano già quota o traiettoria durante la ricerca.
+      const cContatto = { ...cPosa }; delete cContatto._vincolaTerra; delete cContatto._barraZFissa;
+      let migliore = { gin, tr, errore: Infinity };
+      for (const dg of [-20, -10, 0, 10, 20]) {
+        const gg = clamp(gin + dg, 0, 150); ist._tt = {};
+        const tt = troncoTerra(ist, cContatto, gg, cav);
+        equilibraStacco(ist, cPosa, gg, tt, cav);
+        const errore = Math.max(Math.abs(ist.misure.dx?.presa || 0), Math.abs(ist.misure.sx?.presa || 0));
+        if (errore < migliore.errore) migliore = { gin: gg, tr: tt, errore };
+      }
+      gin = migliore.gin; tr = migliore.tr;
+    }
+    if (altezzaBarra !== null && !cPosa._altezzaRicerca) {
+      // La quota è un vincolo; si cerca solo intorno agli angoli già risolti.
+      // Una griglia completa qui era troppo costosa e poteva terminare il browser.
+      let best = { gin, tr, score: Infinity };
+      const prova = (gg, tt) => {
+        const cc = { ...cPosa, _altezzaRicerca: true }, rr = equilibraStacco(ist, cc, gg, tt, cav);
+        const presa = Math.max(Math.abs(ist.misure.dx?.presa || 0), Math.abs(ist.misure.sx?.presa || 0));
+        const score = presa + 0.01 * Math.abs(gg - gin) + 0.01 * Math.abs(tt - tr);
+        if (score < best.score) best = { gin: gg, tr: tt, score };
+      };
+      for (const dg of [-20, -10, 0, 10, 20]) for (const dt of [-20, -10, 0, 10, 20]) prova(clamp(gin + dg, 0, 150), clamp(tr + dt, -10, 95));
+      if (best.score > 1) for (const dg of [-5, 0, 5]) for (const dt of [-5, 0, 5]) prova(clamp(best.gin + dg, 0, 150), clamp(best.tr + dt, -10, 95));
+      gin = best.gin; tr = best.tr;
+    }
     let r = equilibraStacco(ist, cPosa, gin, tr, cav); const yT = altezzaTerra(c); ist.misure.sottoTerra = false;
     if (!Number.isFinite(cav) && r.y < yT - 1) { tr = troncoTerra(ist, cPosa, Math.round(gin * 2) / 2); r = equilibraStacco(ist, cPosa, gin, tr); ist.misure.sottoTerra = true; }      // i dischi non entrano nel pavimento
     if (Number.isFinite(cav) && r.y < yT - 1) ist.misure.sottoTerra = true;
-    ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { caviglia: r.cav, ginocchio: gin, tronco: tr };
+    ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { caviglia: r.cav, ginocchio: gin, tronco: tr, altezza: Number.isFinite(p.altezza) && ist._barra ? ist._barra.y - yT : null };
     ist.misure.corr_info = Number.isFinite(cav) ? { somma: 0, attivi: [], saturi: [] } : { somma: 1, attivi: ['caviglia'], saturi: [] };
     Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: Number.isFinite(cav) && regolaGuida === 'copioneTronco' ? r.e : Number.isFinite(cav) ? undefined : r.e });
     disegnaBaricentro(ist, c, r.b, r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT));
@@ -3029,7 +3087,7 @@
     if (n !== es) { Object.assign(ESER[es], { cfg: { A: cfg.A, B: cfg.B }, righe, tipoPasso, modo, t: tCorr }); }
     const e = ESER[n]; es = n; CH = e.CH; PRESET = PRESETS[n]; cfg.A = e.cfg.A; cfg.B = e.cfg.B; tipoPasso = e.tipoPasso; sel = -1;
     righe = e.righe || daArray(e.DEF); [IST.A, IST.B, PROVA].forEach(ist => dimentica(ist)); cContr = ''; pCorr = null;
-    for (const k of ESER.squat.CH) { cur[k].style.display = CH.includes(k) ? '' : 'none'; if (CH.includes(k)) { const i = cur[k].querySelector('input'); i.min = e.RANGE[k][0]; i.max = e.RANGE[k][1]; } }
+    for (const k of [...ESER.squat.CH, 'altezza']) { cur[k].style.display = CH.includes(k) ? '' : 'none'; if (CH.includes(k)) { const i = cur[k].querySelector('input'); i.min = e.RANGE[k][0]; i.max = e.RANGE[k][1]; } }
     document.querySelectorAll('#esercizi button').forEach(b => b.classList.toggle('on', b.dataset.e === n));
     document.querySelectorAll('[data-es]').forEach(d => { d.style.display = d.dataset.es === n ? '' : 'none'; });
     document.getElementById('colonne').textContent = ['tempo', ...CH].join(' | ');
@@ -3059,7 +3117,7 @@
   function pulisciCopione(o) {
     const e = o.esercizio; if (!Object.prototype.hasOwnProperty.call(ESER, e)) throw `esercizio "${e}" sconosciuto (servono squat o stacco)`;
     const can = Array.isArray(o.canali) ? o.canali : ESER[e].CH, dove = ESER[e].CH.map(n => can.indexOf(n));
-    ESER[e].CH.forEach((n, i) => { if (dove[i] < 0 && n !== 'braccia') throw `manca il canale "${n}"`; });
+    ESER[e].CH.forEach((n, i) => { if (dove[i] < 0 && n !== 'braccia' && !(e === 'stacco' && n === 'altezza')) throw `manca il canale "${n}"`; });
     if (!Array.isArray(o.righe) || o.righe.length < 2) throw 'servono almeno 2 righe';
     if (o.righe.length > MAX_RIGHE) throw `troppe righe (massimo ${MAX_RIGHE})`;
     const righe = o.righe.map((r, i) => {
