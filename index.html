@@ -2334,6 +2334,8 @@
     const primoNumero = chiavi.find(k => (Number.isFinite(k.ginocchio) && k.ginocchio !== TERRA) || (Number.isFinite(k.tronco) && k.tronco !== TERRA));
     const inizioSollevamento = primoNumero ? Math.max(0.2, primoNumero.t - 1.6) : Infinity;
     const partenzaTerra = p.t !== undefined && (!primoNumero || p.t <= inizioSollevamento + 1e-6);
+    const ultima = chiavi[chiavi.length - 1];
+    const ritornoTerra = p.t !== undefined && ultima && ultima.ginocchio === TERRA && ultima.tronco === TERRA && p.t >= ultima.t - 1e-6;
     const inFaseSollevata = p.t !== undefined && primoNumero && p.t >= inizioSollevamento - 1e-6;
     const liftBlend = primoNumero && p.t !== undefined ? clamp((p.t - inizioSollevamento) / 1.2, 0, 1) : 0;
     let zIniziale;
@@ -2347,7 +2349,7 @@
     }
     const altezzaBarra = Number.isFinite(p.altezza) ? Math.max(0, p.altezza) : null;
     const aTerra = altezzaBarra !== null && altezzaBarra <= 1;
-    const cPosa = { ...c, ...(altezzaBarra !== null ? { _altezzaBarra: altezzaBarra } : {}), ...(partenzaTerra && (altezzaBarra === null || aTerra) ? { _vincolaTerra: true } : {}), ...(inFaseSollevata && altezzaBarra === null ? { _forzaSollevamento: true, _liftBlend: liftBlend } : {}), ...(Number.isFinite(zIniziale) ? { _barraZFissa: zIniziale } : {}) };
+    const cPosa = { ...c, ...(altezzaBarra !== null ? { _altezzaBarra: altezzaBarra } : {}), ...((partenzaTerra || ritornoTerra) && (altezzaBarra === null || aTerra) ? { _vincolaTerra: true } : {}), ...(inFaseSollevata && !ritornoTerra && altezzaBarra === null ? { _forzaSollevamento: true, _liftBlend: liftBlend } : {}), ...(Number.isFinite(zIniziale) && !ritornoTerra ? { _barraZFissa: zIniziale } : {}) };
     let cav = cavObiettivo;
     if (p.t !== undefined) {
       const T = chiavi.map(k => k.t);
@@ -2357,7 +2359,7 @@
     } else { if (gin === TERRA) gin = partenza(ist, cGuida).g; if (tr === TERRA) tr = troncoTerra(ist, cGuida, gin, cav); }
     // Prima del distacco la sbarra è ancora a terra: non si interpolano gli
     // angoli verso la riga successiva, altrimenti le mani si staccano dalla presa.
-    if (partenzaTerra && !p._manuale && (altezzaBarra === null || aTerra)) {
+    if ((partenzaTerra || ritornoTerra) && !p._manuale && (altezzaBarra === null || aTerra)) {
       const pt = partenza(ist, cGuida); gin = pt.g; tr = pt.t;
     }
     if (Number.isFinite(cavObiettivo) && !p._manuale && p.t !== undefined && liftBlend < 1) {
@@ -2367,7 +2369,7 @@
     if (Number.isFinite(cav) && regolaGuida === 'copioneTronco') {
       const q = compensaStacco(ist, cPosa, gin, cav, tr); gin = q.gin; tr = q.tr;
     }
-    if ((partenzaTerra || aTerra) && (altezzaBarra === null || aTerra)) {
+    if ((partenzaTerra || ritornoTerra || aTerra) && (altezzaBarra === null || aTerra)) {
       // La compensazione dell'equilibrio può aver cambiato il tronco: si
       // richiude ora la catena rigida sulla sbarra a terra, senza i flag che
       // fissano già quota o traiettoria durante la ricerca.

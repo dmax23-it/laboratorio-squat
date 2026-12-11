@@ -133,3 +133,7 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - Riutilizzata la soluzione deterministica della presa a terra per ridurre il lavoro ripetuto durante la riproduzione.
 - Resi visibili vicino alle schede i tre preset dello stacco: più squat, più hip hinge e partenza seduta → sculata.
 - Il canale opzionale `altezza` resta disponibile nel copione; le quote automatiche predefinite non vengono forzate finché il nuovo risolutore per fotogramma non sarà completato.
+
+## 2026-12-11 — Ritorno della sbarra a terra
+- Quando l'ultima riga del copione è `terra | terra`, la posa finale richiude la catena sulla sbarra a terra invece di mantenere la quota dell'ultima fase sollevata.
+- Verificati automaticamente gli istanti 0, 0,2, 2, 4, 6, 7,4 e 8 s: presa chiusa, nessun errore JavaScript e quota finale circa 226 mm (225 mm iniziali).
