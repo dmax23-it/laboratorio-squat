@@ -127,10 +127,9 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - Ridotta la ricerca della posa a una ricerca locale; la quota è applicata prima della risoluzione delle braccia e la presa resta fissa.
 - All’istante 0 il bilanciere resta a terra e una ricerca locale del ginocchio richiude la catena rigida senza cambiare la larghezza della presa.
 - Ricostruiti `index.html` e `pagina/laboratorio.html`; verificati `node --check`, `git diff --check` e controlli Chromium senza errori console o crash.
-- Corretto anche il falso passaggio sui soli tempi 0 e 0,4 s: la chiusura della presa viene ora applicata a ogni fotogramma della fase a terra e alla transizione di sollevamento, compreso il caso di caviglia impostata a 25°.
-## 11 dicembre 2026 — Motore stacco con quota verticale
 
-- Il canale `altezza` numerico vincola la quota del bilanciere; `0` mantiene il contatto col terreno e il movimento successivo resta verticale.
-- Le righe a quota zero usano sempre la posa di partenza, anche nel ritorno, eliminando la dipendenza dalla storia.
-- I campi altezza vuoti o `auto` restano automatici; la presa non viene mai modificata dinamicamente.
-- Aggiornati i preset di stacco con quote e transizioni coerenti. Verificati tempi di salita/discesa, presa, baricentro, console e apertura senza crash.
+## 2026-12-11 — Stabilizzazione dello stacco
+- Corretta la fase iniziale a sbarra a terra: ginocchio e tronco non vengono più interpolati prima del distacco, evitando che le mani si allontanino dalla sbarra.
+- Riutilizzata la soluzione deterministica della presa a terra per ridurre il lavoro ripetuto durante la riproduzione.
+- Resi visibili vicino alle schede i tre preset dello stacco: più squat, più hip hinge e partenza seduta → sculata.
+- Il canale opzionale `altezza` resta disponibile nel copione; le quote automatiche predefinite non vengono forzate finché il nuovo risolutore per fotogramma non sarà completato.
