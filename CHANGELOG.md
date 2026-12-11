@@ -2,6 +2,13 @@
 
 Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere: richiesta, comportamento cambiato, file, verifiche e limiti rimasti. Salvare un commit separato per ogni intervento coerente. Non pubblicare senza conferma di Lorenzo.
 
+## 11 dicembre 2026 — Transizione continua della sbarra nello stacco
+
+- Richiesta: eliminare il distacco improvviso della sbarra e i crash quando si modifica caviglia/punto del piede.
+- `pagina/laboratorio.js`: la partenza resta vincolata al terreno all'istante 0; il sollevamento e l'allineamento sbarra–spalle entrano progressivamente; il cambio da caviglia automatica a numerica viene interpolato; il copione predefinito usa `Dal copione, il tronco compensa`.
+- Verifiche: ricostruzione, `node --check`, controlli indipendenti su copione automatico e numerico e controllo visivo Chromium. Nessun crash o errore JavaScript; terreno e traiettoria continui. Gli avvisi di presa/baricentro restano quando la configurazione scelta è geometricamente incompatibile.
+- Per annullare: revert del commit dedicato e ricostruzione con il comando abituale.
+
 ## 10 dicembre 2026 — Sbarra vincolata al terreno quando la caviglia è imposta
 
 - Richiesta: cambiando il punto del piede, evitare che la sbarra dello stacco si sollevi dalla quota del pavimento o faccia crashare la pagina.
