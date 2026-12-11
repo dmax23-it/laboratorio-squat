@@ -1686,6 +1686,16 @@
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 95] } },
   };
   const ESER_INTERP = { squat: 'fermate', stacco: 'continua' };
+  // Tre esempi costruiti solo con il formato attuale del copione (tempo + caviglia, ginocchio, tronco).
+  // I valori angolari riusano quelli già presenti nel copione predefinito; non sono limiti anatomici.
+  const COPIONI_STACCO = {
+    squat: ESER.stacco.DEF.map(r => [...r]),
+    hipHinge: ESER.stacco.DEF.map(r => [r[0], (Number.isFinite(r[2]) && r[2] !== TERRA) || (Number.isFinite(r[3]) && r[3] !== TERRA) ? 0 : r[1], r[2], r[3]]),
+    sedutaSculata: [
+      [0, null, TERRA, TERRA], [0.8, null, 125, 45], [2, null, 72, 71], [2.8, null, 25, 64],
+      [3.6, null, 0, null], [4.6, null, 0, null], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, TERRA, TERRA], [8, null, TERRA, TERRA]
+    ]
+  };
   let es = 'squat', CH = ESER.squat.CH, tipoPasso = ESER.squat.tipoPasso;      // tipoPasso: come si passa da una divisione all'altra ('fermate' o 'continua')
   const daArray = (a, CH = ESER[es].CH) => a.map(r => ({ t: r[0], v: Object.fromEntries(CH.map((n, j) => [n, r[j + 1]])) }));
   let righe = daArray(ESER.squat.DEF), chiavi = [], sel = -1;
@@ -2677,6 +2687,12 @@
     righe = r; sel = -1; tipoPasso = modoPassaggio === 'continua' ? 'continua' : 'fermate';
     disegnaCopione(); aggiornaChiavi(); disegnaPassaggio(); inPlay(false); vaiA(0);
   }
+  document.querySelectorAll('[data-copione-preset]').forEach(b => {
+    b.onclick = () => {
+      if (es !== 'stacco') return;
+      usaRighe(daArray(COPIONI_STACCO[b.dataset.copionePreset]), 'continua');
+    };
+  });
   function disegnaPassaggio() { document.querySelectorAll('#passaggio button').forEach(b => b.classList.toggle('on', b.dataset.i === tipoPasso)); }
   document.querySelectorAll('#passaggio button').forEach(b => { b.onclick = () => { tipoPasso = b.dataset.i; disegnaPassaggio(); if (!play) vaiA(tCorr); }; });
   function dimentica(ist, conservaCalcoli = false) {
