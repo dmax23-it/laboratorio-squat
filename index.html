@@ -1670,7 +1670,19 @@
       const presa = (c.presa > 0 ? c.presa : stile.presa) / 2, R = (c.sbarraMm || 29) / 2, comp = (c.compTess ?? 20) / 100;
       const zG = profiloGambe(SEG, c, R);
       // Dopo il distacco la sbarra mantiene la coordinata sagittale della partenza.
-      const zProfilo = y => Number.isFinite(c._barraZFissa) ? c._barraZFissa : zG(y);
+      // La sbarra parte dalla coordinata sagittale imposta dal contatto iniziale.
+      // Superato il ginocchio, però, la tibia non è più l'ostacolo: la sbarra
+      // rientra gradualmente verso la coscia seguendo il profilo calcolato.
+      // Questo evita sia il salto iniziale sia la sbarra sospesa davanti alle
+      // cosce nella chiusura.
+      const zProfilo = y => {
+        const zGamba = zG(y);
+        if (!Number.isFinite(c._barraZFissa) || !c._forzaSollevamento) return Number.isFinite(c._barraZFissa) ? c._barraZFissa : zGamba;
+        const yGin = ist.posti?.ginocchio_dx?.y, yAnca = ist.posti?.anca_dx?.y;
+        if (!Number.isFinite(yGin) || !Number.isFinite(yAnca) || yAnca <= yGin + 1) return c._barraZFissa;
+        const rientro = clamp((y - yGin) / (yAnca - yGin), 0, 1);
+        return c._barraZFissa + rientro * (zGamba - c._barraZFissa);
+      };
       ist._phi = ist._phi || { dx: stile.phi, sx: stile.phi }; ist._fb = ist._fb || { dx: new V3(0, -1, 0), sx: new V3(0, -1, 0) };
       ist._elv = ist._elv || { dx: 0, sx: 0 };      // presa mista: il braccio supinato è più lungo di qualche mm, la differenza la assorbono le spalle (1-2°)
       const cavigliaImpostata = Number.isFinite(p.caviglia) && c.cavigliaStacco !== 'equilibrio' && !p._autoCaviglia;
@@ -2011,7 +2023,7 @@
       DEF: [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] } },
     stacco: { nome: 'Stacco', CH: ['caviglia', 'ginocchio', 'tronco', 'altezza'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
-      DEF: [[0, null, TERRA, TERRA], [0.8, null, 72, 71], [2, null, 25, 64], [2.8, null, 12, 34], [3.6, null, 0, null], [4.6, null, 0, null], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, TERRA, TERRA], [8, null, TERRA, TERRA]],
+      DEF: [[0, null, 72, 71], [0.8, null, 72, 71], [2, null, 25, 64], [2.8, null, 12, 34], [3.6, null, 0, 0], [4.6, null, 0, 0], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, 72, 71], [8, null, TERRA, TERRA]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 95], altezza: [0, 1000] } },
   };
   const ESER_INTERP = { squat: 'fermate', stacco: 'continua' };
@@ -2022,7 +2034,7 @@
     hipHinge: ESER.stacco.DEF.map(r => [r[0], (Number.isFinite(r[2]) && r[2] !== TERRA) || (Number.isFinite(r[3]) && r[3] !== TERRA) ? 0 : r[1], r[2], r[3]]),
     sedutaSculata: [
       [0, null, TERRA, TERRA], [0.8, null, 125, 45], [2, null, 72, 71], [2.8, null, 25, 64],
-      [3.6, null, 0, null], [4.6, null, 0, null], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, TERRA, TERRA], [8, null, TERRA, TERRA]
+      [3.6, null, 0, 0], [4.6, null, 0, 0], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, 72, 71], [8, null, TERRA, TERRA]
     ]
   };
   let es = 'squat', CH = ESER.squat.CH, tipoPasso = ESER.squat.tipoPasso;      // tipoPasso: come si passa da una divisione all'altra ('fermate' o 'continua')
@@ -2288,7 +2300,11 @@
   // 0–150° è l'intervallo già usato dal cursore del copione.
   function compensaStacco(ist, c, gin0, cav, tr0) {
     const candidati = c.guidaStacco === 'caviglia'
-      ? Array.from({ length: 151 }, (_, i) => i)
+      // La ricerca completa a ogni grado moltiplicava il costo per fotogramma
+      // e poteva bloccare il browser. Il cursore usa già 0–150°: una griglia
+      // di 5° trova il bacino della soluzione senza cambiare l'intervallo;
+      // il tronco viene poi rifinito dalla bisezione sottostante.
+      ? Array.from({ length: 31 }, (_, i) => i * 5)
       : [0, -10, 10, -20, 20, -30, 30, -40, 40, -60, 60, -80, 80].map(d => clamp(gin0 + d, 0, 150));
     let best = null;
     for (const gin of [...new Set(candidati)]) {
@@ -2327,12 +2343,17 @@
   const PROVA = { nome: 'A', SEG: new Proxy({}, { get: (o, k) => (o[k] = o[k] || { matrix: new M4() }) }), misure: {}, posti: {} };
   function posaStacco(p, ist, c) {
     aggiornaVolumi(ist, c); riferimento(c);
+    const chiaveStacco = JSON.stringify({ ...c, preset: undefined });
+    if (!ist._staccoZ || ist._staccoZ.chiave !== chiaveStacco) ist._staccoZ = { chiave: chiaveStacco, z: null };
     const regolaGuida = c.guidaStacco === 'caviglia' ? 'copioneTronco' : c.guidaStacco === 'ginocchio' ? 'equilibrio' : c.guidaStacco === 'tronco' ? 'copione' : c.cavigliaStacco;
     const cGuida = regolaGuida === c.cavigliaStacco ? c : { ...c, cavigliaStacco: regolaGuida };
     const cavObiettivo = regolaGuida === 'equilibrio' ? null : p._manuale && Number.isFinite(p.caviglia) ? p.caviglia : (p.t !== undefined ? cavigliaObiettivo(cGuida, p.t) : Number.isFinite(p.caviglia) ? p.caviglia : null);
     let gin = p.ginocchio, tr = p.tronco;
     const primoNumero = chiavi.find(k => (Number.isFinite(k.ginocchio) && k.ginocchio !== TERRA) || (Number.isFinite(k.tronco) && k.tronco !== TERRA));
-    const inizioSollevamento = primoNumero ? Math.max(0.2, primoNumero.t - 1.6) : Infinity;
+    // La sbarra resta vincolata al pavimento fino al primo punto numerico del
+    // copione. Anticipare il distacco rispetto a quel punto faceva cambiare
+    // gli angoli mentre la sbarra era ancora a terra e produceva salti iniziali.
+    const inizioSollevamento = primoNumero ? primoNumero.t : Infinity;
     const partenzaTerra = p.t !== undefined && (!primoNumero || p.t <= inizioSollevamento + 1e-6);
     const ultima = chiavi[chiavi.length - 1];
     const ritornoTerra = p.t !== undefined && ultima && ultima.ginocchio === TERRA && ultima.tronco === TERRA && p.t >= ultima.t - 1e-6;
@@ -2342,14 +2363,17 @@
     if (p.t !== undefined && c.bilanciere === 'terra') {
       // Ricostruisce la partenza in modo indipendente dal fotogramma precedente.
       // La sbarra può poi mantenere questa coordinata sagittale durante il lift.
-      const c0 = { ...c, _vincolaTerra: true, ...(Number.isFinite(p.altezza) ? { _altezzaBarra: Math.max(0, p.altezza) } : {}) }, p0 = partenza(ist, c0);
+      const c0 = { ...c, cavigliaStacco: 'equilibrio', _vincolaTerra: true, ...(Number.isFinite(p.altezza) ? { _altezzaBarra: Math.max(0, p.altezza) } : {}) }, p0 = partenza(ist, c0);
       const cav0 = c0.cavigliaStacco === 'equilibrio' ? null : cavigliaCopione(c0, 0);
       equilibraStacco(ist, c0, p0.g, p0.t, cav0);
       zIniziale = ist._barra?.z;
     }
-    const altezzaBarra = Number.isFinite(p.altezza) ? Math.max(0, p.altezza) : null;
+    // Durante la posa iniziale la quota è determinata dal contatto col
+    // pavimento; il valore interpolato del copione entra solo dopo il distacco.
+    const altezzaBarra = Number.isFinite(p.altezza) && !partenzaTerra ? Math.max(0, p.altezza) : null;
     const aTerra = altezzaBarra !== null && altezzaBarra <= 1;
-    const cPosa = { ...c, ...(altezzaBarra !== null ? { _altezzaBarra: altezzaBarra } : {}), ...((partenzaTerra || ritornoTerra) && (altezzaBarra === null || aTerra) ? { _vincolaTerra: true } : {}), ...(inFaseSollevata && !ritornoTerra && altezzaBarra === null ? { _forzaSollevamento: true, _liftBlend: liftBlend } : {}), ...(Number.isFinite(zIniziale) && !ritornoTerra ? { _barraZFissa: zIniziale } : {}) };
+    const zFissa = Number.isFinite(ist._staccoZ.z) ? ist._staccoZ.z : zIniziale;
+    const cPosa = { ...c, ...(altezzaBarra !== null ? { _altezzaBarra: altezzaBarra } : {}), ...((partenzaTerra || ritornoTerra) && (altezzaBarra === null || aTerra) ? { _vincolaTerra: true } : {}), ...(inFaseSollevata && !ritornoTerra && altezzaBarra === null ? { _forzaSollevamento: true, _liftBlend: liftBlend } : {}), ...(Number.isFinite(zFissa) && !ritornoTerra ? { _barraZFissa: zFissa } : {}) };
     let cav = cavObiettivo;
     if (p.t !== undefined) {
       const T = chiavi.map(k => k.t);
@@ -2359,7 +2383,8 @@
     } else { if (gin === TERRA) gin = partenza(ist, cGuida).g; if (tr === TERRA) tr = troncoTerra(ist, cGuida, gin, cav); }
     // Prima del distacco la sbarra è ancora a terra: non si interpolano gli
     // angoli verso la riga successiva, altrimenti le mani si staccano dalla presa.
-    if ((partenzaTerra || ritornoTerra) && !p._manuale && (altezzaBarra === null || aTerra)) {
+    const angoliAutomatici = p.ginocchio === TERRA || p.tronco === TERRA || !Number.isFinite(p.ginocchio) || !Number.isFinite(p.tronco);
+    if ((partenzaTerra || ritornoTerra) && angoliAutomatici && !p._manuale && (altezzaBarra === null || aTerra)) {
       const pt = partenza(ist, cGuida); gin = pt.g; tr = pt.t;
     }
     if (Number.isFinite(cavObiettivo) && !p._manuale && p.t !== undefined && liftBlend < 1) {
@@ -2369,7 +2394,7 @@
     if (Number.isFinite(cav) && regolaGuida === 'copioneTronco') {
       const q = compensaStacco(ist, cPosa, gin, cav, tr); gin = q.gin; tr = q.tr;
     }
-    if ((partenzaTerra || ritornoTerra || aTerra) && (altezzaBarra === null || aTerra)) {
+    if ((partenzaTerra || ritornoTerra || aTerra) && angoliAutomatici && (altezzaBarra === null || aTerra)) {
       // La compensazione dell'equilibrio può aver cambiato il tronco: si
       // richiude ora la catena rigida sulla sbarra a terra, senza i flag che
       // fissano già quota o traiettoria durante la ricerca.
@@ -2392,6 +2417,9 @@
         gin = migliore.gin; tr = migliore.tr;
       }
     }
+    // Con una quota esplicita ginocchio e tronco sono comandi del copione:
+    // non si esegue più la griglia locale che li deformava e rallentava ogni
+    // fotogramma. La compatibilità della presa resta una misura/avviso.
     if (altezzaBarra !== null && !cPosa._altezzaRicerca) {
       // La quota è un vincolo; si cerca solo intorno agli angoli già risolti.
       // Una griglia completa qui era troppo costosa e poteva terminare il browser.
@@ -2404,7 +2432,8 @@
       };
       // Ricerca locale breve: la posa di partenza del copione è già il punto
       // migliore; si fanno solo due passaggi di rifinitura, senza griglie.
-      for (const passo of [10, 3]) {
+      const passi = partenzaTerra || ritornoTerra ? [12, 3] : [12];
+      for (const passo of passi) {
         const baseG = best.gin, baseT = best.tr;
         for (const dg of [-passo, 0, passo]) for (const dt of [-passo, 0, passo])
           prova(clamp(baseG + dg, 0, 150), clamp(baseT + dt, -10, 95));
@@ -2417,6 +2446,7 @@
     ist.misure.tess = null; ist.bar = r.b; ist.corr = null; ist.qEff = { caviglia: r.cav, ginocchio: gin, tronco: tr, altezza: Number.isFinite(p.altezza) && ist._barra ? ist._barra.y - yT : null };
     ist.misure.corr_info = Number.isFinite(cav) ? { somma: 0, attivi: [], saturi: [] } : { somma: 1, attivi: ['caviglia'], saturi: [] };
     Object.assign(ist.misure, { bar_perc: r.b.perc, bar_avampiede: r.b.avampiede, bar_altezza: r.b.altezza, bar_fuori: r.b.fuori, corr_errore: Number.isFinite(cav) && regolaGuida === 'copioneTronco' ? r.e : Number.isFinite(cav) ? undefined : r.e });
+    if (partenzaTerra || ritornoTerra || !Number.isFinite(ist._staccoZ.z)) ist._staccoZ.z = ist._barra.z;
     disegnaBaricentro(ist, c, r.b, r.b.zT + c.puntoPiede / 100 * (r.b.zP - r.b.zT));
   }
   function posaModello(p, ist, c) {
@@ -3104,7 +3134,7 @@
     // Tra fotogrammi si conservano solo risultati indicizzati da tutti gli ingressi (stacco),
     // volumi già costruiti e l'eventuale raccolta diagnostica. Al cambio di regola si svuotano anche i risultati.
     for (const k of Object.keys(ist)) if (k[0] === '_' && k !== '_volCh' &&
-      !(conservaCalcoli && ['_pt', '_tt', '_terraSoluzione', '_dbgScan'].includes(k))) delete ist[k];
+      !(conservaCalcoli && ['_pt', '_tt', '_terraSoluzione', '_staccoZ', '_dbgScan'].includes(k))) delete ist[k];
     for (const k of Object.keys(ist.misure)) delete ist.misure[k];
     ist.qEff = null;
   }

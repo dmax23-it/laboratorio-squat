@@ -142,3 +142,17 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - Salvato il briefing completo in `SPEC_STACCO.md`: scopo, comandi, vincoli rigidi, forma lombare/dorsale/scapolare, risoluzione per fotogramma, traiettoria, metodo numerico e verifiche obbligatorie.
 - La specifica approva un motore cinematico ridotto con vincoli incorporati, risoluzione geometrica dove possibile e ottimizzazione numerica solo delle variabili residue.
 - La specifica richiede un controllo visivo ogni 0,3 s prima di ogni consegna e nessun push senza conferma.
+
+## 12 dicembre 2026 — Stabilizzazione della posa iniziale e della traiettoria verticale
+
+- La sbarra resta a terra fino al primo punto numerico del copione: non anticipa più il distacco mentre il corpo sta ancora cambiando assetto.
+- La coordinata sagittale della posa iniziale risolta viene memorizzata per configurazione e mantenuta durante la traiettoria verticale, evitando uno spostamento avanti/indietro dovuto alla storia dei fotogrammi.
+- I preset predefiniti non forzano ancora il canale `altezza`: il campo resta disponibile, ma non viene usato come quota automatica finché il nuovo risolutore non chiude sempre la catena rigida e la presa.
+- Verificati 28 istanti a passo 0,3 s: nessun crash o errore JavaScript, presa entro 0,001 mm, quota iniziale stabile e traiettoria automatica monotona fino alla chiusura.
+
+## 12 dicembre 2026 — Rientro della sbarra dopo il ginocchio
+
+- La coordinata sagittale iniziale resta vincolata durante il passaggio della tibia.
+- Quando la sbarra supera l'altezza del ginocchio, rientra progressivamente verso il profilo anteriore calcolato della coscia fino all'altezza dell'anca; il rientro usa le posizioni articolari del modello, senza introdurre limiti anatomici nuovi.
+- La presa resta rigida e la larghezza non cambia. La ricerca della modalità `guida caviglia` è stata ridotta a passi di 5° nello stesso intervallo del cursore (0–150°) per evitare blocchi del browser.
+- Verificati il copione predefinito ogni 0,3 s e i tre copioni di prova; nessun errore JavaScript o crash. Le configurazioni che portano il baricentro fuori dal piede continuano a mostrarlo come avviso.
