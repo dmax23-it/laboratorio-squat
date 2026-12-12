@@ -137,3 +137,8 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 ## 2026-12-11 — Ritorno della sbarra a terra
 - Quando l'ultima riga del copione è `terra | terra`, la posa finale richiude la catena sulla sbarra a terra invece di mantenere la quota dell'ultima fase sollevata.
 - Verificati automaticamente gli istanti 0, 0,2, 2, 4, 6, 7,4 e 8 s: presa chiusa, nessun errore JavaScript e quota finale circa 226 mm (225 mm iniziali).
+## 12 dicembre 2026 — Specifica approvata per il nuovo motore dello stacco
+
+- Salvato il briefing completo in `SPEC_STACCO.md`: scopo, comandi, vincoli rigidi, forma lombare/dorsale/scapolare, risoluzione per fotogramma, traiettoria, metodo numerico e verifiche obbligatorie.
+- La specifica approva un motore cinematico ridotto con vincoli incorporati, risoluzione geometrica dove possibile e ottimizzazione numerica solo delle variabili residue.
+- La specifica richiede un controllo visivo ogni 0,3 s prima di ogni consegna e nessun push senza conferma.
