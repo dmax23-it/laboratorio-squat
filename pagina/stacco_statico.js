@@ -3005,12 +3005,41 @@
   elFile.onchange = async () => { const f = elFile.files[0]; elFile.value = ''; if (!f) return; if (f.size > 5e6) { dire('File troppo grande (massimo 5 MB).', true); return; } importa(await f.text()); };
   try { const t = localStorage.getItem(CHIAVE); if (t) for (const v of leggiPacchetto(t)) (v.tipo === 'copione' ? ARCH.copioni : ARCH.preset).push(v); } catch (e) { try { localStorage.setItem(CHIAVE + '_illeggibile', localStorage.getItem(CHIAVE)); } catch (x) { } dire('L\'archivio salvato in questo browser non si legge: ne ho tenuta una copia a parte.', true); }
 
+  // ----- nuovo nucleo statico/dinamico dello stacco -----
+  // Questo primo passaggio è isolato dal playback: costruisce una posa completa
+  // e la rifiuta se la catena mano–sbarra non è chiusa. Il collegamento alla UI
+  // avverrà solo dopo i test numerici e visivi.
+  const STATICO = { A: [], B: [], chiave: '' };
+  function posaStaticaStacco(comandi, k = 'A') {
+    const c = cfg[k], ist = IST[k], p = { ...comandi, t: undefined, _manuale: true, _risolutore: true };
+    if (!Number.isFinite(p.altezza)) p.altezza = p.tempo <= 0 ? 0 : null;
+    posaModello(p, ist, c);
+    const m = ist.misure || {}, dx = m.dx || {}, sx = m.sx || {};
+    const presa = Math.max(Math.abs(dx.presa || 0), Math.abs(sx.presa || 0));
+    const barra = ist._barra;
+    const valida = !!barra && Number.isFinite(presa) && presa <= 1 && !m.sottoTerra && Number.isFinite(m.barra_y);
+    return { valida, posa: { caviglia: ist.qEff?.caviglia, ginocchio: ist.qEff?.ginocchio, tronco: ist.qEff?.tronco, altezza: Number.isFinite(m.barra_y) ? m.barra_y - altezzaTerra(c) : null, z: barra?.z ?? null }, controlli: { presa, sottoTerra: !!m.sottoTerra, baricentro: m.bar_perc, fuori: !!m.bar_fuori, avvisi: valida ? [] : [presa > 1 ? `presa fuori di ${presa.toFixed(1)} mm` : '', m.sottoTerra ? 'sbarra sotto terra' : ''].filter(Boolean) } };
+  }
+  function risolviCopioneStatico(righeTesto, k = 'A') {
+    const righe0 = Array.isArray(righeTesto) ? righeTesto : [];
+    const out = righe0.map((r, i) => { const q = { tempo: r[0], caviglia: r[1], ginocchio: r[2], tronco: r[3], altezza: r[4] }; const x = posaStaticaStacco(q, k); return { indice: i, tempo: q.tempo, ...x }; });
+    STATICO[k] = out; return out;
+  }
+  function interpolaPoseStatiche(t, k = 'A') {
+    const a = STATICO[k] || []; if (!a.length) return null;
+    let i = 0; while (i < a.length - 2 && t > a[i + 1].tempo) i++;
+    const u = clamp((t - a[i].tempo) / Math.max(a[i + 1].tempo - a[i].tempo, 1e-6), 0, 1), s = liscio(u), x = { tempo: t, valida: a[i].valida && a[i + 1].valida };
+    for (const n of ['caviglia', 'ginocchio', 'tronco', 'altezza', 'z']) { const av = a[i].posa[n], bv = a[i + 1].posa[n]; x[n] = Number.isFinite(av) && Number.isFinite(bv) ? av + (bv - av) * s : null; }
+    return x;
+  }
+
   function avvia() { velocita(UI.vel ?? 1); adatta(); cambiaEsercizio(ESER[location.hash.slice(1)] ? location.hash.slice(1) : 'squat'); tPrec = performance.now(); }
 
   window.squat = {
     esercizio: n => { if (n) cambiaEsercizio(n); return es; }, velocita: v => { if (v) velocita(v); return vel; }, archivio: () => ARCH, importa, esportaCopione: () => copioneCorrente('prova'), usaCopione, ESER, pulisciRegole,
     centro: D.centro, R0, cfg, PRESET, chiavi: () => chiavi, vista, vistaSu, vistaVideo, vaiA, inPlay,
     modo: scegliModo, preset: (k, n) => applicaPreset(k, n, PRESET[n]),
+    risolviStatico: (righe, k = 'A') => risolviCopioneStatico(righe, k), interpolaStatico: (t, k = 'A') => interpolaPoseStatiche(t, k), statiche: () => STATICO,
     imposta: (k, o) => applicaPreset(k, null, o),
     prova: (g, t) => posaTutto({ ginocchio: g, tronco: t }), contributi: (o = {}) => contributi({ ...cfg.A, ...o }), profilo: i => [profiloGambe.dbg.zt[i], profiloGambe.dbg.teso[i]],
     get misure() { return IST.A.misure; }, scap: SCAP, escl: o => { Object.assign(ESCL, o); IST.A._limT = null; rifai(); }, barra0: (k, c = {}) => ['dx', 'sx'].map(s => BARRA[k](s, c).P.toArray()), centro: () => D.centro, mano0: () => ({ polso0: MANO.dx.polso0, dev0: MANO.dx.dev0, ang: MANO.dx.dita.map(d => d.riposo) }), scan: () => { IST.A._dbgScan = []; IST.A._th = {}; rifai(); const r = IST.A._dbgScan; IST.A._dbgScan = null; return r; }, posti: () => Object.fromEntries(Object.entries(IST.A.posti).map(([k, v]) => [k, v.toArray()])), misureB: () => IST.B.misure,
