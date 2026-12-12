@@ -1284,7 +1284,7 @@
   // curve in partenza: gradi rispetto alla stazione eretta (+ flessione). "leggera": ogni curva trascina l'altra di una quota
   const curve = c => { const k = c.influenza === 'leggera' ? c.trascina / 100 : 0; return { lombare: c.retro + k * c.dorso, dorsale: c.dorso + k * c.retro }; };
   const STACCO0 = { limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 320, extrarot: 14,
-    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'copioneTronco', guidaStacco: 'automatico', motoreStacco: 'risolutore', stileStacco: 0.5 };
+    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'copioneTronco', guidaStacco: 'automatico', motoreStacco: 'compatibilita', stileStacco: 0.5 };
   const PRESETS = {
     squat: {
       'Rigido': { ...BAR_SQ, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
@@ -2023,7 +2023,7 @@
       DEF: [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] } },
     stacco: { nome: 'Stacco', CH: ['caviglia', 'ginocchio', 'tronco', 'altezza'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
-      DEF: [[0, null, 72, 71, 0], [0.8, null, 72, 71, 0], [2, null, null, null, 180], [2.8, null, null, null, 360], [3.6, null, null, null, 360], [4.6, null, null, null, 360], [5.4, null, null, null, 360], [6.2, null, null, null, 180], [7.4, null, 72, 71, 0], [8, null, 72, 71, 0]],
+      DEF: [[0, null, 72, 71], [0.8, null, 72, 71], [2, null, 25, 64], [2.8, null, 12, 34], [3.6, null, 0, 0], [4.6, null, 0, 0], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, 72, 71], [8, null, TERRA, TERRA]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 95], altezza: [0, 1000] } },
   };
   const ESER_INTERP = { squat: 'fermate', stacco: 'continua' };

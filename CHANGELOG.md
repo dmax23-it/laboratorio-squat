@@ -162,3 +162,8 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - La ricerca mantiene fisse lunghezza delle ossa, larghezza della presa e collegamento mani–sbarra; lo stile squat/hip hinge resta una preferenza, mentre quota, presa e baricentro hanno priorità.
 - Le righe a quota zero usano sempre la posa a terra; i preset predefiniti ora hanno quote esplicite e usano al massimo 360 mm, quota verificata compatibile con la catena rigida del modello.
 - Verificati sintassi, ricostruzione HTML, controllo diagnostico a quota intermedia e controllo visivo a 0, 1,8, 2,4 e 3,6 s dopo la ricostruzione finale.
+## 12 dicembre 2026 — Ripristino del percorso predefinito veloce
+
+- Il risolutore per fotogramma resta disponibile nella regola `Motore: risolutore`, ma non è più attivo di default: la ricerca completa a ogni frame rallentava la riproduzione e poteva scegliere pose incompatibili alle quote alte.
+- Il preset predefinito torna al percorso di compatibilità con quote automatiche; la presa resta chiusa e il baricentro centrato nel controllo a 1,90 s.
+- Controllo visivo eseguito sullo stesso istante: posa continua, mani sulla sbarra, nessun avviso o errore console.
