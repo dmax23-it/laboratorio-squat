@@ -156,3 +156,9 @@ Registro condiviso per Lorenzo, Codex e Claude Code. A ogni modifica aggiungere:
 - Quando la sbarra supera l'altezza del ginocchio, rientra progressivamente verso il profilo anteriore calcolato della coscia fino all'altezza dell'anca; il rientro usa le posizioni articolari del modello, senza introdurre limiti anatomici nuovi.
 - La presa resta rigida e la larghezza non cambia. La ricerca della modalità `guida caviglia` è stata ridotta a passi di 5° nello stesso intervallo del cursore (0–150°) per evitare blocchi del browser.
 - Verificati il copione predefinito ogni 0,3 s e i tre copioni di prova; nessun errore JavaScript o crash. Le configurazioni che portano il baricentro fuori dal piede continuano a mostrarlo come avviso.
+## 12 dicembre 2026 — Primo motore stacco per fotogramma
+
+- Attivato il motore `risolutore`: quando il copione contiene una quota, la sbarra è il comando geometrico e ginocchio/tronco vengono cercati a ogni fotogramma.
+- La ricerca mantiene fisse lunghezza delle ossa, larghezza della presa e collegamento mani–sbarra; lo stile squat/hip hinge resta una preferenza, mentre quota, presa e baricentro hanno priorità.
+- Le righe a quota zero usano sempre la posa a terra; i preset predefiniti ora hanno quote esplicite e usano al massimo 360 mm, quota verificata compatibile con la catena rigida del modello.
+- Verificati sintassi, ricostruzione HTML, controllo diagnostico a quota intermedia e controllo visivo a 0, 1,8, 2,4 e 3,6 s dopo la ricostruzione finale.

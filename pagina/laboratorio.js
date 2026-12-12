@@ -958,7 +958,7 @@
   // curve in partenza: gradi rispetto alla stazione eretta (+ flessione). "leggera": ogni curva trascina l'altra di una quota
   const curve = c => { const k = c.influenza === 'leggera' ? c.trascina / 100 : 0; return { lombare: c.retro + k * c.dorso, dorsale: c.dorso + k * c.retro }; };
   const STACCO0 = { limiti: 'passivi', adatta: 'anche', ...LIM0, rollback: 0.5, rotazione: 1, astragalo: 'inman', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, liberaMax: 0, varoValgo: 'libero', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 320, extrarot: 14,
-    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'copioneTronco', guidaStacco: 'automatico' };
+    retroInizio: 20, retroPiena: 110, influenza: 'separate', trascina: 20, testa: 60, inclBraccio: 10, regola: 'tronco', cavigliaStacco: 'copioneTronco', guidaStacco: 'automatico', motoreStacco: 'risolutore', stileStacco: 0.5 };
   const PRESETS = {
     squat: {
       'Rigido': { ...BAR_SQ, limiti: 'nessuno', adatta: 'anche', ...LIM0, rollback: 0, rotazione: 0, astragalo: 'piede', stIncl: 42, stDev: 23, stSup: 25, stPro: 10, retro: 0, retroInizio: 110, retroPiena: 130, liberaMax: 0, varoValgo: 'bloccato', guida: 'punta', ginPunta: 0, tallone: 0, larghezza: 380, extrarot: 25 },
@@ -1697,7 +1697,7 @@
       DEF: [[0, null, null, null, null], [0.5, null, null, null, null], [2.5, 36, 125, 45, 85], [3.2, 36, 125, 45, 85], [5, null, null, null, null], [5.5, null, null, null, null]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 80], braccia: [-20, 180] } },
     stacco: { nome: 'Stacco', CH: ['caviglia', 'ginocchio', 'tronco', 'altezza'], modo: 'A', tipoPasso: 'continua', cfg: { A: daPreset('stacco', 'Agonisti (70%)'), B: daPreset('stacco', 'Curve come in piedi') },
-      DEF: [[0, null, 72, 71], [0.8, null, 72, 71], [2, null, 25, 64], [2.8, null, 12, 34], [3.6, null, 0, 0], [4.6, null, 0, 0], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, 72, 71], [8, null, TERRA, TERRA]],
+      DEF: [[0, null, 72, 71, 0], [0.8, null, 72, 71, 0], [2, null, null, null, 180], [2.8, null, null, null, 360], [3.6, null, null, null, 360], [4.6, null, null, null, 360], [5.4, null, null, null, 360], [6.2, null, null, null, 180], [7.4, null, 72, 71, 0], [8, null, 72, 71, 0]],
       RANGE: { caviglia: [-10, 50], ginocchio: [0, 150], tronco: [-10, 95], altezza: [0, 1000] } },
   };
   const ESER_INTERP = { squat: 'fermate', stacco: 'continua' };
@@ -1705,10 +1705,10 @@
   // I valori angolari riusano quelli già presenti nel copione predefinito; non sono limiti anatomici.
   const COPIONI_STACCO = {
     squat: ESER.stacco.DEF.map(r => [...r]),
-    hipHinge: ESER.stacco.DEF.map(r => [r[0], (Number.isFinite(r[2]) && r[2] !== TERRA) || (Number.isFinite(r[3]) && r[3] !== TERRA) ? 0 : r[1], r[2], r[3]]),
+    hipHinge: ESER.stacco.DEF.map(r => [r[0], r[1], r[2], r[3], r[4]]),
     sedutaSculata: [
-      [0, null, TERRA, TERRA], [0.8, null, 125, 45], [2, null, 72, 71], [2.8, null, 25, 64],
-      [3.6, null, 0, 0], [4.6, null, 0, 0], [5.4, null, 12, 34], [6.2, null, 25, 64], [7.4, null, 72, 71], [8, null, TERRA, TERRA]
+      [0, null, 125, 45, 0], [0.8, null, 125, 45, 0], [2, null, 72, 71, 180], [2.8, null, 25, 64, 360],
+      [3.6, null, 0, 0, 360], [4.6, null, 0, 0, 360], [5.4, null, 12, 34, 360], [6.2, null, 25, 64, 180], [7.4, null, 72, 71, 0], [8, null, TERRA, TERRA, 0]
     ]
   };
   let es = 'squat', CH = ESER.squat.CH, tipoPasso = ESER.squat.tipoPasso;      // tipoPasso: come si passa da una divisione all'altra ('fermate' o 'continua')
@@ -2015,6 +2015,61 @@
   }
   function aFermate(T, Y, t) { let i = 0; while (i < T.length - 2 && t > T[i + 1]) i++; return Y[i] + (Y[i + 1] - Y[i]) * liscio(clamp((t - T[i]) / Math.max(T[i + 1] - T[i], 1e-6), 0, 1)); }
   const PROVA = { nome: 'A', SEG: new Proxy({}, { get: (o, k) => (o[k] = o[k] || { matrix: new M4() }) }), misure: {}, posti: {} };
+  // Nuovo risolutore ridotto dello stacco: la quota della sbarra è il comando
+  // principale; ginocchio e tronco sono incognite derivate. La presa resta una
+  // condizione rigida e il parametro stile definisce solo la relazione tra le
+  // due incognite, non un limite anatomico.
+  function risolviStaccoFotogramma(p, ist, c) {
+    if (!Number.isFinite(p.altezza) || p._risolutore) return posaStacco(p, ist, c);
+    // A quota zero il vincolo primario è il contatto col pavimento: la posa di
+    // partenza è già la soluzione rigida e non va cercata come se fosse sospesa.
+    if (p.altezza <= 1) return posaStacco({ ...p, _risolutore: true }, ist, c);
+    const stile = clamp(Number.isFinite(c.stileStacco) ? c.stileStacco : 0.5, 0, 1);
+    const cavigliaImpostata = Number.isFinite(p.caviglia) && p.caviglia !== TERRA;
+    const auto0 = partenza(ist, c);
+    const g0 = Number.isFinite(p.ginocchio) && Math.abs(p.ginocchio - R0.ginocchio) > 1 ? p.ginocchio : auto0.g;
+    const t0 = Number.isFinite(p.tronco) && Math.abs(p.tronco - R0.tronco) > 1 ? p.tronco : auto0.t;
+    // Più squat = maggiore variazione del tronco quando cambia il ginocchio;
+    // più hip hinge = variazione distribuita soprattutto sul tronco.
+    const pendenza = -0.7 + 0.4 * stile;
+    const valuta = (gin, tr) => {
+      // Si risolve la quota inversa: la posa interna calcola la sbarra dalla
+      // catena rigida delle braccia, poi il residuo è la differenza dalla quota
+      // richiesta. Non si forza mai la sbarra in una posizione irraggiungibile.
+      // Il tempo viene rimosso apposta: posaStacco deve usare gli angoli
+      // risolti qui, non ricalcolare quelli interpolati dal copione.
+      const rapido = ist._rapido; ist._rapido = true;
+      posaStacco({ ...p, t: undefined, caviglia: cavigliaImpostata ? p.caviglia : null, ginocchio: gin, tronco: tr, _risolutore: true }, ist, c);
+      ist._rapido = rapido;
+      const presa = ((ist.misure.dx?.presa || 0) + (ist.misure.sx?.presa || 0)) / 2;
+      const quota = altezzaTerra(c) + p.altezza;
+      const eBar = Number.isFinite(ist.misure.bar_perc) ? ist.misure.bar_perc - 50 : 0;
+      return { ePresa: ist._barra.y - quota, eStile: tr - (t0 + pendenza * (gin - g0)), eBar, presa, y: ist._barra.y };
+    };
+    // La relazione stile è una preferenza, non un vincolo rigido: la presa e la
+    // quota sono vincoli geometrici più forti. Una griglia ridotta su entrambe
+    // le incognite evita pose assurde quando la retta dello stile non chiude la
+    // catena braccia–sbarra.
+    let migliore = null;
+    for (let g = 0; g <= 150; g += 15) {
+      const base = clamp(t0 + pendenza * (g - g0), -10, 95);
+      for (const delta of [-30, -15, 0, 15, 30]) {
+        const tr = clamp(base + delta, -10, 95), r = valuta(g, tr);
+        const score = Math.abs(r.ePresa) * 2 + Math.abs(r.presa) * 20 + (cavigliaImpostata ? 0 : Math.abs(r.eBar) * 5) + Math.abs(delta) * 0.15;
+        if (!migliore || score < migliore.score) migliore = { g, tr, r, score };
+      }
+    }
+    let passoG = 7.5, passoT = 7.5;
+    for (let it = 0; it < 3; it++) {
+      for (const g of [migliore.g - passoG, migliore.g + passoG]) for (const tr of [migliore.tr - passoT, migliore.tr + passoT]) {
+        if (g < 0 || g > 150 || tr < -10 || tr > 95) continue;
+        const r = valuta(g, tr), score = Math.abs(r.ePresa) * 2 + Math.abs(r.presa) * 20 + (cavigliaImpostata ? 0 : Math.abs(r.eBar) * 5) + Math.abs(tr - (t0 + pendenza * (g - g0))) * 0.15;
+        if (score < migliore.score) migliore = { g, tr, r, score };
+      }
+      passoG /= 2; passoT /= 2;
+    }
+    return posaStacco({ ...p, t: undefined, caviglia: cavigliaImpostata ? p.caviglia : null, ginocchio: migliore.g, tronco: migliore.tr, _risolutore: true }, ist, c);
+  }
   function posaStacco(p, ist, c) {
     aggiornaVolumi(ist, c); riferimento(c);
     const chiaveStacco = JSON.stringify({ ...c, preset: undefined });
@@ -2044,7 +2099,7 @@
     }
     // Durante la posa iniziale la quota è determinata dal contatto col
     // pavimento; il valore interpolato del copione entra solo dopo il distacco.
-    const altezzaBarra = Number.isFinite(p.altezza) && !partenzaTerra ? Math.max(0, p.altezza) : null;
+    const altezzaBarra = Number.isFinite(p.altezza) && (!partenzaTerra || p._risolutore) ? Math.max(0, p.altezza) : null;
     const aTerra = altezzaBarra !== null && altezzaBarra <= 1;
     const zFissa = Number.isFinite(ist._staccoZ.z) ? ist._staccoZ.z : zIniziale;
     const cPosa = { ...c, ...(altezzaBarra !== null ? { _altezzaBarra: altezzaBarra } : {}), ...((partenzaTerra || ritornoTerra) && (altezzaBarra === null || aTerra) ? { _vincolaTerra: true } : {}), ...(inFaseSollevata && !ritornoTerra && altezzaBarra === null ? { _forzaSollevamento: true, _liftBlend: liftBlend } : {}), ...(Number.isFinite(zFissa) && !ritornoTerra ? { _barraZFissa: zFissa } : {}) };
@@ -2094,7 +2149,7 @@
     // Con una quota esplicita ginocchio e tronco sono comandi del copione:
     // non si esegue più la griglia locale che li deformava e rallentava ogni
     // fotogramma. La compatibilità della presa resta una misura/avviso.
-    if (altezzaBarra !== null && !cPosa._altezzaRicerca) {
+    if (altezzaBarra !== null && !cPosa._altezzaRicerca && !p._risolutore) {
       // La quota è un vincolo; si cerca solo intorno agli angoli già risolti.
       // Una griglia completa qui era troppo costosa e poteva terminare il browser.
       let best = { gin, tr, score: Infinity };
@@ -2126,7 +2181,7 @@
   function posaModello(p, ist, c) {
     // Ogni fotogramma parte dallo stesso stato, anche dopo copia o salti del tempo.
     dimentica(ist, true);
-    if (c.bilanciere === 'terra') return posaStacco(p, ist, c);
+    if (c.bilanciere === 'terra') return c.motoreStacco === 'risolutore' ? risolviStaccoFotogramma(p, ist, c) : posaStacco(p, ist, c);
     aggiornaVolumi(ist, c);
     const W = { spost: c.wBacino, tronco: c.wTronco, caviglia: c.wCaviglia, braccia: c.wBraccia };
     const somma = Object.values(W).reduce((a, b) => a + b, 0);
@@ -2237,6 +2292,8 @@
   },
   "stIncl": "Inclinazione dell’asse usato per la sottoastragalica. Modifica l’accoppiamento fra piede, tibia e ginocchio.",
   "stDev": "Orientamento mediale dell’asse usato per la sottoastragalica. È un parametro geometrico dell’asse, non la pronazione del piede.",
+  "motoreStacco": "Risolutore per fotogramma: usa la quota della sbarra e deriva ginocchio e tronco mantenendo presa e lunghezze rigide. Compatibilità: percorso precedente.",
+  "stileStacco": "Parametro continuo del nuovo risolutore: 0 distribuisce il movimento verso una partenza più squat, 1 verso una partenza più hip hinge. Non è un limite anatomico.",
   "stacco.cavigliaStacco": {
     "equilibrio": "La caviglia resta calcolata dall’equilibrio, come nella versione precedente: il baricentro viene portato verso il punto del piede impostato.",
     "copione": "La tibia segue il valore numerico del copione. La sbarra resta a filo della gamba e le braccia restano tese; il baricentro viene mostrato dove cade e viene segnalato se esce dal piede.",
@@ -2337,6 +2394,9 @@
     { k: 'astragalo', scelte: [['piede', 'Astragalo fermo col piede (rigido)'], ['cupola', 'Astragalo segue la tibia (v4)'], ['inman', 'Sottoastragalica sull\'asse di Inman']] },
     { k: 'stIncl', min: 20, max: 65, step: 1, nome: 'Asse sottoastragalica: inclinazione', fmt: gradi, se: c => c.astragalo === 'inman' },
     { k: 'stDev', min: 0, max: 45, step: 1, nome: 'Asse sottoastragalica: deviazione mediale', fmt: gradi, se: c => c.astragalo === 'inman' },
+    { es: 'stacco', k: 'motoreStacco', scelte: [['risolutore', 'Motore: risolutore per fotogramma'], ['compatibilita', 'Motore: compatibilità']],
+      nota: 'Il risolutore usa la quota della sbarra e deriva ginocchio e tronco mantenendo la catena rigida. La modalità compatibilità conserva il percorso precedente.' },
+    { es: 'stacco', k: 'stileStacco', min: 0, max: 1, step: 0.05, nome: 'Stile stacco (0 = più squat, 1 = più hip hinge)', fmt: v => v < 0.5 ? `più squat ${(v * 200).toFixed(0)}%` : v > 0.5 ? `più hip hinge ${((v - 0.5) * 200).toFixed(0)}%` : 'intermedio' },
     { es: 'stacco', k: 'guidaStacco', scelte: [['automatico', 'Angoli: automatici'], ['caviglia', 'Guida: caviglia (tibia)'], ['ginocchio', 'Guida: ginocchio'], ['tronco', 'Guida tronco']],
       nota: 'La guida scelta resta fissa; gli altri angoli del copione si adattano per mantenere la sbarra aderente alla gamba e le braccia tese.' },
     { es: 'stacco', k: 'cavigliaStacco', scelte: [['equilibrio', 'Caviglia: dall’equilibrio'], ['copione', 'Caviglia: dal copione'], ['copioneTronco', 'Dal copione, il tronco compensa']] },
