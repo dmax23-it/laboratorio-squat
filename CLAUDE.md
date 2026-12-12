@@ -14,6 +14,16 @@ incompatibile; solo dopo potrà interpolare pose statiche già valide. Lo stile
 più squat/hip hinge resta una preferenza tra soluzioni compatibili, non una
 formula anatomica inventata.
 
+## 12 dicembre 2026 — primo nucleo di chiusura rigida
+
+Nel ramo `motore-stacco-statico` il fallback a griglia è stato rimosso. Per
+ogni ginocchio candidato il tronco viene chiuso con bisezione sulla presa; la
+funzione obiettivo usa il massimo errore tra mano destra e sinistra. Un
+candidato non compatibile resta invalido e non viene mostrato come soluzione.
+Il playback della pagina resta sul motore precedente finché il pre-calcolo di
+tutte le righe statiche non supera il test completo di tempo, presa, quota e
+controllo visivo.
+
 ## 12 dicembre 2026 — nuovo ramo motore statico/dinamico dello stacco
 
 Il lavoro riparte nel ramo `motore-stacco-statico`. L'architettura approvata è

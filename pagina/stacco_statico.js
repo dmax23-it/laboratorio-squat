@@ -2039,37 +2039,36 @@
       const rapido = ist._rapido; ist._rapido = true;
       posaStacco({ ...p, t: undefined, caviglia: cavImpostata ? p.caviglia : null, ginocchio: gg, tronco: tt, _risolutore: true }, ist, cEval);
       ist._rapido = rapido;
-      const presa = ((ist.misure.dx?.presa || 0) + (ist.misure.sx?.presa || 0)) / 2;
+      const pd = Number.isFinite(ist.misure.dx?.presa) ? Math.abs(ist.misure.dx.presa) : Infinity;
+      const ps = Number.isFinite(ist.misure.sx?.presa) ? Math.abs(ist.misure.sx.presa) : Infinity;
+      const presa = Math.max(pd, ps);
       const quota = altezzaTerra(c) + p.altezza;
-      return { y: ist._barra?.y ?? NaN, eP: presa, eStile: tt - (auto.t + (-0.7 + 0.4 * stile) * (gg - auto.g)) };
+      const segno = (Number.isFinite(ist.misure.dx?.presa) ? ist.misure.dx.presa : 0) + (Number.isFinite(ist.misure.sx?.presa) ? ist.misure.sx.presa : 0);
+      return { y: ist._barra?.y ?? NaN, eP: presa, eS: segno / 2, eStile: tt - (auto.t + (-0.7 + 0.4 * stile) * (gg - auto.g)) };
     };
-    let r = residui(g, tr);
-    // Newton smorzato su due vincoli geometrici: quota della sbarra e presa.
-    // Lo stile sceglie il punto iniziale, non sostituisce i vincoli rigidi.
-    for (let it = 0; it < 8; it++) {
-      if (Number.isFinite(r.eStile) && Math.abs(r.eStile) < 0.5 && Math.abs(r.eP) < 0.5) break;
-      const hg = 1, ht = 1, rg = residui(clamp(g + hg, 0, 150), tr), rt = residui(g, clamp(tr + ht, -10, 95));
-      const a11 = (rg.eP - r.eP) / hg, a12 = (rt.eP - r.eP) / ht, a21 = (rg.eStile - r.eStile) / hg, a22 = (rt.eStile - r.eStile) / ht;
-      const det = a11 * a22 - a12 * a21;
-      if (!Number.isFinite(det) || Math.abs(det) < 1e-5) break;
-      const dg = (-r.eP * a22 + a12 * r.eStile) / det, dt = (-a11 * r.eStile + r.eP * a21) / det;
-      const scala = clamp(Math.max(Math.abs(dg) / 20, Math.abs(dt) / 20, 1), 1, 4);
-      g = clamp(g + dg / scala, 0, 150); tr = clamp(tr + dt / scala, -10, 95); r = residui(g, tr);
-    }
-    // Se stile e geometria non si incontrano con Newton, la presa resta il
-    // vincolo prioritario: cerchiamo una chiusura vicina e lasciamo allo stile
-    // il ruolo di preferenza morbida.
-    if (!Number.isFinite(r.eP) || Math.abs(r.eP) > 0.5) {
-      let best = { g, tr, r, score: Math.abs(r.eP) + 0.02 * Math.abs(r.eStile) };
-      for (let gg = 0; gg <= 150; gg += 15) {
-        const base = auto.t + (-0.7 + 0.4 * stile) * (gg - auto.g);
-        for (const d of [-45, 0, 45]) {
-          const tt = clamp(base + d, -10, 95), rr = residui(gg, tt), score = Math.abs(rr.eP) + 0.02 * Math.abs(rr.eStile);
-          if (score < best.score) best = { g: gg, tr: tt, r: rr, score };
-        }
+    // Un solo grado di libertà alla volta: per ogni ginocchio si chiude la
+    // presa con una bisezione del tronco. Si conservano solo candidati in cui
+    // entrambe le mani sono chiuse; lo stile sceglie tra questi candidati.
+    let best = null;
+    const centro = clamp(auto.g + (0.5 - stile) * 20, 0, 150);
+    for (const gg of [...new Set([-30, -10, -2, 0, 5, 15, 30].map(d => clamp(centro + d, 0, 150)))]) {
+      let ta = -10, ra = residui(gg, ta), tb = ta, rb = ra;
+      for (let tt = 5; tt <= 95; tt += 5) {
+        const rt = residui(gg, tt);
+        if (Math.abs(rt.eS) < Math.abs(rb.eS)) { tb = tt; rb = rt; }
+        if (ra.eS * rt.eS <= 0) { tb = tt; rb = rt; break; }
+        ta = tt; ra = rt;
       }
-      g = best.g; tr = best.tr; r = best.r;
+      if (ra.eS * rb.eS <= 0) for (let it = 0; it < 10; it++) {
+        const tm = (ta + tb) / 2, rm = residui(gg, tm);
+        if (Math.abs(rm.eS) < 0.01) { tb = tm; rb = rm; break; }
+        if (ra.eS * rm.eS <= 0) { tb = tm; rb = rm; } else { ta = tm; ra = rm; }
+      }
+      const score = rb.eP * 100 + Math.abs(rb.eStile) * 0.02;
+      if (!best || score < best.score) best = { g: gg, tr: tb, r: rb, score };
     }
+    if (best) { g = best.g; tr = best.tr; r = best.r; }
+    else r = residui(g, tr);
     return posaStacco({ ...p, t: undefined, caviglia: cavImpostata ? p.caviglia : null, ginocchio: g, tronco: tr, _risolutore: true }, ist, cEval);
   }
   function posaStacco(p, ist, c) {
