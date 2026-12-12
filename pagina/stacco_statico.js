@@ -1436,7 +1436,7 @@
         ist._barra = new V3(Mr.x, y, z);
       }
       let barraScivola = 0;
-      if (cavigliaImpostata && !c._forzaSollevamento && !Number.isFinite(c._altezzaBarra) && (y > yTerra + 1 || c._vincolaTerra)) {
+      if (cavigliaImpostata && !c._forzaSollevamento && (c._altezzaBarra === undefined || c._altezzaBarra <= 1) && (y > yTerra + 1 || c._vincolaTerra)) {
         // Se la caviglia richiesta porta la sbarra fuori dalla quota del pavimento,
         // si cerca la presa alla quota del pavimento, anche quando si è sollevata.
         // L'eventuale differenza sagittale è lo scivolamento: parte dal primo contatto del profilo della gamba.
@@ -2021,54 +2021,49 @@
   // due incognite, non un limite anatomico.
   function risolviStaccoFotogramma(p, ist, c) {
     if (!Number.isFinite(p.altezza) || p._risolutore) return posaStacco(p, ist, c);
-    // A quota zero il vincolo primario è il contatto col pavimento: la posa di
-    // partenza è già la soluzione rigida e non va cercata come se fosse sospesa.
     if (p.altezza <= 1) return posaStacco({ ...p, _risolutore: true }, ist, c);
     const stile = clamp(Number.isFinite(c.stileStacco) ? c.stileStacco : 0.5, 0, 1);
-    const cavigliaImpostata = Number.isFinite(p.caviglia) && p.caviglia !== TERRA;
-    const auto0 = partenza(ist, c);
-    const g0 = Number.isFinite(p.ginocchio) && Math.abs(p.ginocchio - R0.ginocchio) > 1 ? p.ginocchio : auto0.g;
-    const t0 = Number.isFinite(p.tronco) && Math.abs(p.tronco - R0.tronco) > 1 ? p.tronco : auto0.t;
-    // Più squat = maggiore variazione del tronco quando cambia il ginocchio;
-    // più hip hinge = variazione distribuita soprattutto sul tronco.
-    const pendenza = -0.7 + 0.4 * stile;
-    const valuta = (gin, tr) => {
-      // Si risolve la quota inversa: la posa interna calcola la sbarra dalla
-      // catena rigida delle braccia, poi il residuo è la differenza dalla quota
-      // richiesta. Non si forza mai la sbarra in una posizione irraggiungibile.
-      // Il tempo viene rimosso apposta: posaStacco deve usare gli angoli
-      // risolti qui, non ricalcolare quelli interpolati dal copione.
+    const cavImpostata = Number.isFinite(p.caviglia) && p.caviglia !== TERRA;
+    const auto = partenza(ist, c);
+    let g = clamp(Number.isFinite(p.ginocchio) && p.ginocchio !== TERRA ? p.ginocchio : auto.g, 0, 150);
+    let tr = clamp(Number.isFinite(p.tronco) && p.tronco !== TERRA ? p.tronco : auto.t, -10, 95);
+    const cEval = cavImpostata ? { ...c, cavigliaStacco: 'copione' } : c;
+    const residui = (gg, tt) => {
       const rapido = ist._rapido; ist._rapido = true;
-      posaStacco({ ...p, t: undefined, caviglia: cavigliaImpostata ? p.caviglia : null, ginocchio: gin, tronco: tr, _risolutore: true }, ist, c);
+      posaStacco({ ...p, t: undefined, caviglia: cavImpostata ? p.caviglia : null, ginocchio: gg, tronco: tt, _risolutore: true }, ist, cEval);
       ist._rapido = rapido;
       const presa = ((ist.misure.dx?.presa || 0) + (ist.misure.sx?.presa || 0)) / 2;
       const quota = altezzaTerra(c) + p.altezza;
-      const eBar = Number.isFinite(ist.misure.bar_perc) ? ist.misure.bar_perc - 50 : 0;
-      return { ePresa: ist._barra.y - quota, eStile: tr - (t0 + pendenza * (gin - g0)), eBar, presa, y: ist._barra.y };
+      return { y: ist._barra?.y ?? NaN, eP: presa, eStile: tt - (auto.t + (-0.7 + 0.4 * stile) * (gg - auto.g)) };
     };
-    // La relazione stile è una preferenza, non un vincolo rigido: la presa e la
-    // quota sono vincoli geometrici più forti. Una griglia ridotta su entrambe
-    // le incognite evita pose assurde quando la retta dello stile non chiude la
-    // catena braccia–sbarra.
-    let migliore = null;
-    for (let g = 0; g <= 150; g += 15) {
-      const base = clamp(t0 + pendenza * (g - g0), -10, 95);
-      for (const delta of [-30, -15, 0, 15, 30]) {
-        const tr = clamp(base + delta, -10, 95), r = valuta(g, tr);
-        const score = Math.abs(r.ePresa) * 2 + Math.abs(r.presa) * 20 + (cavigliaImpostata ? 0 : Math.abs(r.eBar) * 5) + Math.abs(delta) * 0.15;
-        if (!migliore || score < migliore.score) migliore = { g, tr, r, score };
-      }
+    let r = residui(g, tr);
+    // Newton smorzato su due vincoli geometrici: quota della sbarra e presa.
+    // Lo stile sceglie il punto iniziale, non sostituisce i vincoli rigidi.
+    for (let it = 0; it < 8; it++) {
+      if (Number.isFinite(r.eStile) && Math.abs(r.eStile) < 0.5 && Math.abs(r.eP) < 0.5) break;
+      const hg = 1, ht = 1, rg = residui(clamp(g + hg, 0, 150), tr), rt = residui(g, clamp(tr + ht, -10, 95));
+      const a11 = (rg.eP - r.eP) / hg, a12 = (rt.eP - r.eP) / ht, a21 = (rg.eStile - r.eStile) / hg, a22 = (rt.eStile - r.eStile) / ht;
+      const det = a11 * a22 - a12 * a21;
+      if (!Number.isFinite(det) || Math.abs(det) < 1e-5) break;
+      const dg = (-r.eP * a22 + a12 * r.eStile) / det, dt = (-a11 * r.eStile + r.eP * a21) / det;
+      const scala = clamp(Math.max(Math.abs(dg) / 20, Math.abs(dt) / 20, 1), 1, 4);
+      g = clamp(g + dg / scala, 0, 150); tr = clamp(tr + dt / scala, -10, 95); r = residui(g, tr);
     }
-    let passoG = 7.5, passoT = 7.5;
-    for (let it = 0; it < 3; it++) {
-      for (const g of [migliore.g - passoG, migliore.g + passoG]) for (const tr of [migliore.tr - passoT, migliore.tr + passoT]) {
-        if (g < 0 || g > 150 || tr < -10 || tr > 95) continue;
-        const r = valuta(g, tr), score = Math.abs(r.ePresa) * 2 + Math.abs(r.presa) * 20 + (cavigliaImpostata ? 0 : Math.abs(r.eBar) * 5) + Math.abs(tr - (t0 + pendenza * (g - g0))) * 0.15;
-        if (score < migliore.score) migliore = { g, tr, r, score };
+    // Se stile e geometria non si incontrano con Newton, la presa resta il
+    // vincolo prioritario: cerchiamo una chiusura vicina e lasciamo allo stile
+    // il ruolo di preferenza morbida.
+    if (!Number.isFinite(r.eP) || Math.abs(r.eP) > 0.5) {
+      let best = { g, tr, r, score: Math.abs(r.eP) + 0.02 * Math.abs(r.eStile) };
+      for (let gg = 0; gg <= 150; gg += 15) {
+        const base = auto.t + (-0.7 + 0.4 * stile) * (gg - auto.g);
+        for (const d of [-45, 0, 45]) {
+          const tt = clamp(base + d, -10, 95), rr = residui(gg, tt), score = Math.abs(rr.eP) + 0.02 * Math.abs(rr.eStile);
+          if (score < best.score) best = { g: gg, tr: tt, r: rr, score };
+        }
       }
-      passoG /= 2; passoT /= 2;
+      g = best.g; tr = best.tr; r = best.r;
     }
-    return posaStacco({ ...p, t: undefined, caviglia: cavigliaImpostata ? p.caviglia : null, ginocchio: migliore.g, tronco: migliore.tr, _risolutore: true }, ist, c);
+    return posaStacco({ ...p, t: undefined, caviglia: cavImpostata ? p.caviglia : null, ginocchio: g, tronco: tr, _risolutore: true }, ist, cEval);
   }
   function posaStacco(p, ist, c) {
     aggiornaVolumi(ist, c); riferimento(c);
@@ -2083,7 +2078,7 @@
     // copione. Anticipare il distacco rispetto a quel punto faceva cambiare
     // gli angoli mentre la sbarra era ancora a terra e produceva salti iniziali.
     const inizioSollevamento = primoNumero ? primoNumero.t : Infinity;
-    const partenzaTerra = p.t !== undefined && (!primoNumero || p.t <= inizioSollevamento + 1e-6);
+    const partenzaTerra = (p._manuale && Number.isFinite(p.altezza) && p.altezza <= 1) || (p.t !== undefined && (!primoNumero || p.t <= inizioSollevamento + 1e-6));
     const ultima = chiavi[chiavi.length - 1];
     const ritornoTerra = p.t !== undefined && ultima && ultima.ginocchio === TERRA && ultima.tronco === TERRA && p.t >= ultima.t - 1e-6;
     const inFaseSollevata = p.t !== undefined && primoNumero && p.t >= inizioSollevamento - 1e-6;
@@ -3011,14 +3006,20 @@
   // avverrà solo dopo i test numerici e visivi.
   const STATICO = { A: [], B: [], chiave: '' };
   function posaStaticaStacco(comandi, k = 'A') {
-    const c = cfg[k], ist = IST[k], p = { ...comandi, t: undefined, _manuale: true, _risolutore: true };
+    const c = { ...cfg[k], motoreStacco: 'risolutore' }, ist = IST[k];
+    // Ogni riga è un modello indipendente: nessuna coordinata della sbarra,
+    // cache dell'equilibrio o soluzione della riga precedente può entrarci.
+    ist._staccoZ = { chiave: '', z: null }; ist._pt = {}; ist._tt = {}; ist._cav = undefined; ist._barra = null;
+    const p = { ...comandi, t: undefined, _manuale: true };
     if (!Number.isFinite(p.altezza)) p.altezza = p.tempo <= 0 ? 0 : null;
     posaModello(p, ist, c);
     const m = ist.misure || {}, dx = m.dx || {}, sx = m.sx || {};
     const presa = Math.max(Math.abs(dx.presa || 0), Math.abs(sx.presa || 0));
     const barra = ist._barra;
     const valida = !!barra && Number.isFinite(presa) && presa <= 1 && !m.sottoTerra && Number.isFinite(m.barra_y);
-    return { valida, posa: { caviglia: ist.qEff?.caviglia, ginocchio: ist.qEff?.ginocchio, tronco: ist.qEff?.tronco, altezza: Number.isFinite(m.barra_y) ? m.barra_y - altezzaTerra(c) : null, z: barra?.z ?? null }, controlli: { presa, sottoTerra: !!m.sottoTerra, baricentro: m.bar_perc, fuori: !!m.bar_fuori, avvisi: valida ? [] : [presa > 1 ? `presa fuori di ${presa.toFixed(1)} mm` : '', m.sottoTerra ? 'sbarra sotto terra' : ''].filter(Boolean) } };
+    const quota = Number.isFinite(comandi.altezza) ? comandi.altezza : null;
+    const avvisi = [presa > 1 ? `presa fuori di ${presa.toFixed(1)} mm` : '', m.sottoTerra ? 'sbarra sotto terra' : '', m.bar_fuori ? 'baricentro fuori dal piede' : ''].filter(Boolean);
+    return { valida, posa: { caviglia: ist.qEff?.caviglia, ginocchio: ist.qEff?.ginocchio, tronco: ist.qEff?.tronco, altezza: quota, z: barra?.z ?? null }, controlli: { presa, sottoTerra: !!m.sottoTerra, scivola: m.barra_scivola || 0, baricentro: m.bar_perc, fuori: !!m.bar_fuori, avvisi } };
   }
   function risolviCopioneStatico(righeTesto, k = 'A') {
     const righe0 = Array.isArray(righeTesto) ? righeTesto : [];
