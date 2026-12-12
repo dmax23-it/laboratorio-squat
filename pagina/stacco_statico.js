@@ -2029,6 +2029,13 @@
     let tr = clamp(Number.isFinite(p.tronco) && p.tronco !== TERRA ? p.tronco : auto.t, -10, 95);
     const cEval = cavImpostata ? { ...c, cavigliaStacco: 'copione' } : c;
     const residui = (gg, tt) => {
+      // Ogni valutazione del risolutore statico deve partire dallo stesso
+      // stato. Le prove precedenti lasciavano in cache orientamento delle
+      // scapole, ricerca della presa e catena chiusa della gamba: il risultato
+      // dipendeva così dall'ordine in cui Newton visitava i candidati.
+      dimentica(ist);
+      ist._staccoZ = { chiave: '', z: null };
+      ist._pt = {}; ist._tt = {}; ist._terraSoluzione = {};
       const rapido = ist._rapido; ist._rapido = true;
       posaStacco({ ...p, t: undefined, caviglia: cavImpostata ? p.caviglia : null, ginocchio: gg, tronco: tt, _risolutore: true }, ist, cEval);
       ist._rapido = rapido;
