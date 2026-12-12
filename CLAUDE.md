@@ -24,6 +24,11 @@ Il playback della pagina resta sul motore precedente finché il pre-calcolo di
 tutte le righe statiche non supera il test completo di tempo, presa, quota e
 controllo visivo.
 
+Il collegamento è stato poi aggiunto: al caricamento del copione dello stacco
+le righe vengono pre-calcolate in `STATICO`; `vaiA()` interpola soltanto le
+pose valide e le applica senza richiamare la ricerca geometrica a ogni frame.
+Se una riga non è valida, quella posa non viene applicata.
+
 ## 12 dicembre 2026 — nuovo ramo motore statico/dinamico dello stacco
 
 Il lavoro riparte nel ramo `motore-stacco-statico`. L'architettura approvata è

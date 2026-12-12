@@ -2729,7 +2729,19 @@
   document.getElementById('framePrima').onclick = () => fotogramma(-1);
   document.getElementById('frameDopo').onclick = () => fotogramma(1);
   bPlay.onclick = () => { if (!play) sel = -1; inPlay(!play); evidenzia(); };
-  function vaiA(t) { tCorr = t; scrub.value = t; elT.textContent = t.toFixed(2) + ' s'; const p = aTempo(t); posaTutto(p); scriviCursori(effettiva(p)); if (!play || ++contaEv % 6 === 0) evidenzia(); }
+  function staticoDaCopione() {
+    if (es !== 'stacco' || typeof risolviCopioneStatico !== 'function') return false;
+    const righe0 = righe.map(r => [r.t, r.v.caviglia, r.v.ginocchio, r.v.tronco, r.v.altezza, cfg.A.stileStacco]);
+    const out = risolviCopioneStatico(righe0, 'A');
+    return out.length > 1 && out.every(x => x.valida);
+  }
+  function posaDaStatico(t) {
+    const q = interpolaPoseStatiche(t, 'A');
+    if (!q || !q.valida) return false;
+    posaTutto({ t: undefined, _manuale: true, caviglia: q.caviglia, ginocchio: q.ginocchio, tronco: q.tronco, altezza: q.altezza });
+    return true;
+  }
+  function vaiA(t) { tCorr = t; scrub.value = t; elT.textContent = t.toFixed(2) + ' s'; const p = aTempo(t); const statico = es === 'stacco' && STATICO.A.length > 1 && posaDaStatico(t); if (!statico) posaTutto(p); scriviCursori(effettiva(statico ? { ...p, ...interpolaPoseStatiche(t, 'A') } : p)); if (!play || ++contaEv % 6 === 0) evidenzia(); }
   let contaEv = 0;
   function vistaDiNuovo() { vista(vistaCorr); }
   scrub.oninput = () => { sel = -1; inPlay(false); vaiA(parseFloat(scrub.value)); };
@@ -2855,7 +2867,9 @@
   // ----- passare da un esercizio all'altro -----
   function usaRighe(r, modoPassaggio) {
     righe = r; sel = -1; tipoPasso = modoPassaggio === 'continua' ? 'continua' : 'fermate';
-    disegnaCopione(); aggiornaChiavi(); disegnaPassaggio(); inPlay(false); vaiA(0);
+    disegnaCopione(); aggiornaChiavi(); disegnaPassaggio(); inPlay(false);
+    if (es === 'stacco') staticoDaCopione();
+    vaiA(0);
   }
   document.querySelectorAll('[data-copione-preset]').forEach(b => {
     b.onclick = () => {
@@ -2885,6 +2899,7 @@
     document.getElementById('colonne').textContent = ['tempo', ...CH].join(' | ');
     document.getElementById('note').innerHTML = (n === 'stacco' ? NOTA_STACCO + '<br><br>' : '') + NOTA;
     disegnaCopione(); aggiornaChiavi(); disegnaPassaggio(); disegnaPreset(); disegnaRegole(); disegnaArchivio();
+    if (es === 'stacco') staticoDaCopione();
     tCorr = Math.min(e.t || 0, chiavi[chiavi.length - 1].t);
     modo = e.modo; vaiA(tCorr); scegliModo(e.modo); vista(vistaCorr); evidenzia();
     if (location.hash.slice(1) !== n && (location.hash || n !== 'squat')) try { history.replaceState(null, '', '#' + n); } catch (x) { }
