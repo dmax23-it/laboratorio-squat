@@ -1,5 +1,19 @@
 # Progetto: animazioni anatomiche 3D per reel
 
+## 12 dicembre 2026 — audit del risolutore statico dello stacco
+
+Il prototipo statico/dinamico è stato auditato e riportato alla base stabile:
+non è collegato al playback e non va presentato come motore concluso. Il
+prototipo precedente usava una relazione arbitraria tra ginocchio e tronco,
+non imponeva la quota della sbarra come residuo geometrico e aveva un fallback
+che mostrava comunque la posa meno peggiore anche con la presa incompatibile.
+La riscrittura corretta dovrà prima trovare una posa di partenza valida a
+quota zero, fissare la coordinata sagittale iniziale della sbarra, chiudere
+separatamente entrambe le mani con lunghezze rigide e scartare ogni candidato
+incompatibile; solo dopo potrà interpolare pose statiche già valide. Lo stile
+più squat/hip hinge resta una preferenza tra soluzioni compatibili, non una
+formula anatomica inventata.
+
 ## 12 dicembre 2026 — nuovo ramo motore statico/dinamico dello stacco
 
 Il lavoro riparte nel ramo `motore-stacco-statico`. L'architettura approvata è
