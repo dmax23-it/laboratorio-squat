@@ -3349,7 +3349,7 @@ if (typeof THREE.OrbitControls !== 'function') THREE.OrbitControls = class {
   // avverrà solo dopo i test numerici e visivi.
   const STATICO = { A: [], B: [], chiave: '' };
   function posaStaticaStacco(comandi, k = 'A') {
-    const c = { ...cfg[k], motoreStacco: 'risolutore' }, ist = IST[k];
+    const c = { ...cfg[k], motoreStacco: 'risolutore', ...(Number.isFinite(comandi.stile) ? { stileStacco: clamp(comandi.stile, 0, 1) } : {}) }, ist = IST[k];
     // Ogni riga è un modello indipendente: nessuna coordinata della sbarra,
     // cache dell'equilibrio o soluzione della riga precedente può entrarci.
     ist._staccoZ = { chiave: '', z: null }; ist._pt = {}; ist._tt = {}; ist._cav = undefined; ist._barra = null;
@@ -3366,7 +3366,7 @@ if (typeof THREE.OrbitControls !== 'function') THREE.OrbitControls = class {
   }
   function risolviCopioneStatico(righeTesto, k = 'A') {
     const righe0 = Array.isArray(righeTesto) ? righeTesto : [];
-    const out = righe0.map((r, i) => { const q = { tempo: r[0], caviglia: r[1], ginocchio: r[2], tronco: r[3], altezza: r[4] }; const x = posaStaticaStacco(q, k); return { indice: i, tempo: q.tempo, ...x }; });
+    const out = righe0.map((r, i) => { const q = { tempo: r[0], caviglia: r[1], ginocchio: r[2], tronco: r[3], altezza: r[4], stile: r[5] }; const x = posaStaticaStacco(q, k); return { indice: i, tempo: q.tempo, ...x }; });
     STATICO[k] = out; return out;
   }
   function interpolaPoseStatiche(t, k = 'A') {
