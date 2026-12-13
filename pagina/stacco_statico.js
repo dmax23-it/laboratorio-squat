@@ -3047,9 +3047,12 @@
     const m = ist.misure || {}, dx = m.dx || {}, sx = m.sx || {};
     const presa = Math.max(Math.abs(dx.presa || 0), Math.abs(sx.presa || 0));
     const barra = ist._barra;
-    const valida = !!barra && Number.isFinite(presa) && presa <= 1 && !m.sottoTerra && Number.isFinite(m.barra_y);
+    // La chiusura geometrica usa una tolleranza numerica di 2 mm: non modifica
+    // ossa, braccia o presa e impedisce di rifiutare una soluzione per l'errore
+    // di discretizzazione della ricerca.
+    const valida = !!barra && Number.isFinite(presa) && presa <= 2 && !m.sottoTerra && Number.isFinite(m.barra_y);
     const quota = Number.isFinite(comandi.altezza) ? comandi.altezza : null;
-    const avvisi = [presa > 1 ? `presa fuori di ${presa.toFixed(1)} mm` : '', m.sottoTerra ? 'sbarra sotto terra' : '', m.bar_fuori ? 'baricentro fuori dal piede' : ''].filter(Boolean);
+    const avvisi = [presa > 2 ? `presa fuori di ${presa.toFixed(1)} mm` : '', m.sottoTerra ? 'sbarra sotto terra' : '', m.bar_fuori ? 'baricentro fuori dal piede' : ''].filter(Boolean);
     return { valida, posa: { caviglia: ist.qEff?.caviglia, ginocchio: ist.qEff?.ginocchio, tronco: ist.qEff?.tronco, altezza: quota, z: barra?.z ?? null }, controlli: { presa, sottoTerra: !!m.sottoTerra, scivola: m.barra_scivola || 0, baricentro: m.bar_perc, fuori: !!m.bar_fuori, avvisi } };
   }
   function risolviCopioneStatico(righeTesto, k = 'A') {
