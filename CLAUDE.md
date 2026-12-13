@@ -496,3 +496,8 @@ python3 script/screenshot_controllo.py pagina/ginocchio.html controlli v1
 - Il risolutore statico non parte più automaticamente quando il copione predefinito non contiene quote numeriche della sbarra: in quel caso resta attivo il percorso compatibile già disponibile.
 - Disattivato il buffer WebGL conservato, che non era usato dall'applicazione e provocava sincronizzazioni GPU inutili durante il playback.
 - Verificato il caricamento del file statico su Chromium, senza errori JavaScript; controllo visivo su viewport da telefono completato.
+
+## 13 dicembre 2026 — Verifica dell'attivazione completa
+
+- Il tentativo di pre-calcolare automaticamente tutte le righe del nuovo risolutore statico ha confermato un blocco del browser: il calcolo sincrono è ancora troppo costoso.
+- L'attivazione automatica è stata quindi ritirata; il file consegnato resta caricabile e il percorso statico rimane isolato per il prossimo passaggio, che dovrà usare calcolo incrementale senza bloccare la UI.
