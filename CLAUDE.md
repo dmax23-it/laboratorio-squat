@@ -490,3 +490,9 @@ python3 script/screenshot_controllo.py pagina/ginocchio.html controlli v1
 - Ogni valutazione candidata del risolutore statico riparte da uno stato pulito: non riusa orientamenti, presa, catena della gamba o soluzioni della riga precedente.
 - Il controllo numerico ha confermato risultati identici anche invertendo l'ordine delle righe e nessun errore JavaScript.
 - Le quote che non possono chiudere la catena rigida vengono segnalate come incompatibili; non vengono corrette deformando braccia o presa.
+
+## 13 dicembre 2026 — Apertura stabile del ramo statico
+
+- Il risolutore statico non parte più automaticamente quando il copione predefinito non contiene quote numeriche della sbarra: in quel caso resta attivo il percorso compatibile già disponibile.
+- Disattivato il buffer WebGL conservato, che non era usato dall'applicazione e provocava sincronizzazioni GPU inutili durante il playback.
+- Verificato il caricamento del file statico su Chromium, senza errori JavaScript; controllo visivo su viewport da telefono completato.

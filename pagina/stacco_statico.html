@@ -390,7 +390,9 @@ if (typeof THREE.OrbitControls !== 'function') THREE.OrbitControls = class {
 
   // ----- render -----
   const stage = document.getElementById('stage');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  // Non usiamo il buffer conservato per esportare immagini: mantenerlo forza
+  // sincronizzazioni ReadPixels e può bloccare la GPU durante il playback.
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.autoClear = false;
@@ -3067,6 +3069,14 @@ if (typeof THREE.OrbitControls !== 'function') THREE.OrbitControls = class {
   bPlay.onclick = () => { if (!play) sel = -1; inPlay(!play); evidenzia(); };
   function staticoDaCopione() {
     if (es !== 'stacco' || typeof risolviCopioneStatico !== 'function') return false;
+    // Il copione storico non contiene ancora quote esplicite della sbarra.
+    // In quel caso non avviare il risolutore statico durante il caricamento:
+    // oltre a non aggiungere informazione, il calcolo completo di ogni riga
+    // può saturare CPU/WebGL sui telefoni e nei browser con GPU condivisa.
+    // Il playback compatibile resta disponibile finché l'utente non inserisce
+    // almeno una quota numerica.
+    const haQuote = righe.some(r => Number.isFinite(r?.v?.altezza));
+    if (!haQuote) { STATICO.A = []; STATICO.B = []; STATICO.chiave = ''; return false; }
     const righe0 = righe.map(r => [r.t, r.v.caviglia, r.v.ginocchio, r.v.tronco, r.v.altezza, cfg.A.stileStacco]);
     const out = risolviCopioneStatico(righe0, 'A');
     return out.length > 1 && out.every(x => x.valida);
