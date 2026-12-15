@@ -1,0 +1,12 @@
+{
+  "source": "/Users/lorenzo/Documents/anatomia3d",
+  "branch": "motore-stacco-statico",
+  "commit": "6c8a87aeae3a335d0a810dd767bbb400068415d5",
+  "files": {
+    "SPEC_STACCO.md": "11e8206399548307e3ca7fa7b8ef65485b3fc247917e3cd3c35bc1d72e3d5729",
+    "sviluppo/MOTORE_STACCO_STATICO.md": "4bcf2e5498ade5cfb9c927c8014453894dc35d568dcf7a607256acebe6d527f2",
+    "dati/ossa_sim/centri.json": "b6b9fc9d870829920e80ae5141679a8c94019dc7009d257dcbc9f4a3ab577ecd",
+    "pagina/stacco_statico.js": "03da633285d5adf8b64d0af09ddf2b3baf932b7e728fc94b8b3a52b06b5d5de8"
+  },
+  "scope": "Due motori indipendenti; altezza e stile squat/hip hinge; caviglia derivata; copie locali"
+}

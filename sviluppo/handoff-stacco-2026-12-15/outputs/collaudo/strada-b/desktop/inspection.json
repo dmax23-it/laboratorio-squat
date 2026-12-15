@@ -1,0 +1,241 @@
+{
+  "ui": {
+    "title": "STACCO · Strada B",
+    "text": "LABORATORIO GEOMETRICO · STRADA B\nSTACCO\n\nOssa reali. Catena rigida. Altezza e stile.\n\nLaterale\nFrontale\n3/4\nCONTATTO · TIBIA\nQuota asse 225.0 mm · verticale fissa\nBaricentro 80.6% del piede\n▶ Play\n↤ Reset\n0,00 s\nBodyParts3D · © DBCLS · CC BY 4.0 · calcolo locale\nMOVIMENTO\nAltezza sollevata\n0.0 mm\n\n0 = dischi sul pavimento. Chiusura eretta: 590.7 mm.\n\nStile\n50%\nPiù squat\nPiù hip hinge\n\nIl cursore applica lo stile a tutto il copione. Nel testo puoi creare una curva di stile. La chiusura converge alla stazione eretta.\n\nPosa geometrica valida · anca oltre il riferimento passivo di 130° del progetto.\nCopione · secondi / mm / stile 0–1\nPrecalcola a 60 fps\nAnnulla\n\nOgni campione viene risolto e verificato. Play usa solo pose valide; nessuna ricerca durante la riproduzione.\n\nConfigurazione statica\nDiagnostica della posa\nCaviglia\n19.2°\nGinocchio\n85.8°\nAnca\n135.3°\nTronco\n68.8°\nMano destra\n0.0002 mm\nMano sinistra\n0.0002 mm\nContatto profilo\n0.0000 mm\nLunghezze rigide\n0.000000 mm\nBaricentro\nnella base\nLibertà altezza anche\n299.7 mm\nMostra superficie di contatto\n\nTolleranza numerica: 0,05 mm. Profilo cutaneo misurato; ponte lineare fra le sezioni presso il ginocchio. Modello cinematico a cerniere, non simulazione dei contatti articolari.\n\nMetodo, limiti e API →",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "documentWidth": 1440
+    },
+    "controls": [
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "type": "submit",
+        "text": "Laterale",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "type": "submit",
+        "text": "Frontale",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "type": "submit",
+        "text": "3/4",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "play",
+        "type": "submit",
+        "text": "▶ Play",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": true
+      },
+      {
+        "tag": "BUTTON",
+        "id": "reset",
+        "type": "submit",
+        "text": "↤ Reset",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "time",
+        "type": "range",
+        "text": "",
+        "value": "0",
+        "min": "0",
+        "max": "8",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "height",
+        "type": "range",
+        "text": "",
+        "value": "0",
+        "min": "0",
+        "max": "691",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "heightN",
+        "type": "number",
+        "text": "",
+        "value": "0.0",
+        "min": "",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "style",
+        "type": "range",
+        "text": "",
+        "value": "0.5",
+        "min": "0",
+        "max": "1",
+        "disabled": false
+      },
+      {
+        "tag": "TEXTAREA",
+        "id": "script",
+        "type": "textarea",
+        "text": "",
+        "value": "0 | 0.000000 | 0.5\n1 | 0.000000 | 0.5\n4 | 590.729343 | 0.5\n5 | 590.729343 | 0.5\n8 | 0.000000 | 0.5",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "prepare",
+        "type": "submit",
+        "text": "Precalcola a 60 fps",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "cancel",
+        "type": "submit",
+        "text": "Annulla",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "grip",
+        "type": "number",
+        "text": "",
+        "value": "500",
+        "min": "200",
+        "max": "1314",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "mass",
+        "type": "number",
+        "text": "",
+        "value": "80",
+        "min": "1",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "load",
+        "type": "number",
+        "text": "",
+        "value": "100",
+        "min": "0",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "disc",
+        "type": "number",
+        "text": "",
+        "value": "450",
+        "min": "29",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "SELECT",
+        "id": "balance",
+        "type": "select-one",
+        "text": "",
+        "value": "libero",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "configure",
+        "type": "submit",
+        "text": "",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "contact",
+        "type": "checkbox",
+        "text": "",
+        "value": "on",
+        "min": "",
+        "max": "",
+        "disabled": false
+      }
+    ],
+    "api": {
+      "configura": "function",
+      "risolvi": "function",
+      "prepara": "function",
+      "vaiA": "function",
+      "vista": "function",
+      "pausa": "function",
+      "play": "function",
+      "annulla": "function",
+      "stato": "function",
+      "misure": "function",
+      "geometria": "function",
+      "campioni": "function",
+      "copione": "function"
+    }
+  },
+  "events": {
+    "console": [
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x12400849800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x12400849800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x12400849800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x12400849800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+      }
+    ],
+    "errors": [],
+    "failed_requests": [],
+    "blocked_external": []
+  }
+}
