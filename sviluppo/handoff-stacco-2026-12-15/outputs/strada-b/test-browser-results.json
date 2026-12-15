@@ -1,0 +1,122 @@
+{
+  "errors": [],
+  "network": [],
+  "max": 590.7293434413275,
+  "points": [
+    {
+      "h": 0,
+      "angles": {
+        "caviglia": 19.24829393625259,
+        "ginocchio": 85.76874071359633,
+        "anca": 135.3314463206977,
+        "tronco": 68.81099954335394
+      },
+      "geometryResiduals": {
+        "manoDx": 0.0001760478165131437,
+        "manoSx": 0.0002154486306730709,
+        "rigiditaBraccia": 2.2737367544323206e-13
+      },
+      "floor": {
+        "minY": 0,
+        "segmento": "piede_sx",
+        "dischi": 0
+      }
+    },
+    {
+      "h": 100,
+      "angles": {
+        "caviglia": 10.445980131626131,
+        "ginocchio": 68.9165306687355,
+        "anca": 122.25300082273864,
+        "tronco": 63.78245028562926
+      },
+      "geometryResiduals": {
+        "manoDx": 0.00017604781648472968,
+        "manoSx": 0.00021561333143944067,
+        "rigiditaBraccia": 2.2737367544323206e-13
+      },
+      "floor": {
+        "minY": 0,
+        "segmento": "piede_sx",
+        "dischi": 100
+      }
+    },
+    {
+      "h": 300,
+      "angles": {
+        "caviglia": 8.143970072269438,
+        "ginocchio": 53.14397007226944,
+        "anca": 91.39072524639016,
+        "tronco": 46.39072524639016
+      },
+      "geometryResiduals": {
+        "manoDx": 0.0001760478164900287,
+        "manoSx": 0.00021574706781320193,
+        "rigiditaBraccia": 1.1368683772161603e-13
+      },
+      "floor": {
+        "minY": 0,
+        "segmento": "piede_sx",
+        "dischi": 300
+      }
+    },
+    {
+      "h": 590.7293434413275,
+      "angles": {
+        "caviglia": 0,
+        "ginocchio": 0,
+        "anca": 0,
+        "tronco": 0
+      },
+      "geometryResiduals": {
+        "manoDx": 0.0001760478163161647,
+        "manoSx": 0.00021612281651720602,
+        "rigiditaBraccia": 2.2737367544323206e-13
+      },
+      "floor": {
+        "minY": 0,
+        "segmento": "piede_sx",
+        "dischi": 590.7293434413275
+      }
+    }
+  ],
+  "prepare": {
+    "valida": true,
+    "campioni": 481,
+    "fps": 60,
+    "duration": 8,
+    "maxJump": 5.0986636877059865
+  },
+  "prepareSeconds": 7.52294591700047,
+  "maxResiduals": {
+    "manoDx": 4.212128033032059e-07,
+    "manoSx": 4.212128033032059e-07,
+    "quota": 5.684341886080802e-14,
+    "contatto": 2.038066156728746e-06,
+    "rigidita": 1.1368683772161603e-13,
+    "pavimento": 0
+  },
+  "maxJump": 5.0986636877059865,
+  "sampling": 481,
+  "generationGuards": "passed",
+  "styleScript": "passed",
+  "determinism": "exact",
+  "playWorkerMessages": 0,
+  "impossible": {
+    "valida": false,
+    "tipo": "impossibilita_provata",
+    "motivo": "La quota richiesta mette i dischi sotto il pavimento."
+  },
+  "configuration": {
+    "manoDx": 1.1368683772161603e-13,
+    "manoSx": 1.1368683772161603e-13,
+    "quota": 0,
+    "contatto": 1.8282335645380954e-07,
+    "rigidita": 0,
+    "verticale": 0,
+    "pavimento": 0,
+    "baricentroFuori": false
+  },
+  "mobileOverflow": false,
+  "passed": true
+}

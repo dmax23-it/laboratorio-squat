@@ -1,0 +1,242 @@
+{
+  "ui": {
+    "title": "STACCO · Strada A",
+    "text": "LABORATORIO CINEMATICO · STRADA A\nSTACCO\n\nAltezza e stile. Il corpo risolve il resto.\n\nLaterale\nFrontale\n3/4\nPOSA VERIFICATA · TIBIA\n▶ Play\n↶\n0.00 s\nBaricentro corpo + carico Contatto sbarra–profilo\nCOMANDI DEL MOVIMENTO\nUna quota, una posa verificata\nSollevamento dal pavimento \n0.0 mm\nmm · asse a 225 mm + quota\nPreferenza di stile \n50%\nPiù squat\nPiù hip hinge\nChiusura eretta\n\nMovimento pronto: durante Play si leggono solo pose già verificate.\n\nCopione · tempi e altezze\n\nSecondi | mm sollevati | stile 0–1. Ogni campione viene risolto a 60 pose/s.\n\nPrepara movimento\nAnnulla\n\n481 pose valide · 0.18 s di calcolo · salto angolare max 0.90°/campione\n\nConfigurazione statica\nDiagnostica della posa\nCaviglia derivata\t19.5°\nGinocchio derivato\t65.5°\nAnca derivata\t133.3°\nTronco derivato\t87.3°\nPresa fissa\t460 mm\nErrore polso dx / sx\t0.0000 / 0.0000 mm\nResiduo quota / contatto\t0.0000 / 0.0000 mm\nErrore lunghezze\t5.7e-14 mm\nBaricentro nella base\t75.8%\nQuota eretta del modello\t600.3 mm\nModello e limiti\nBodyParts3D, © The Database Center for Life Science · CC BY 4.0 International. Codice del prototipo: MIT.",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "documentWidth": 1440
+    },
+    "controls": [
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "type": "submit",
+        "text": "Laterale",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "type": "submit",
+        "text": "Frontale",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "type": "submit",
+        "text": "3/4",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "play",
+        "type": "submit",
+        "text": "▶ Play",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "reset",
+        "type": "submit",
+        "text": "↶",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "scrub",
+        "type": "range",
+        "text": "",
+        "value": "0",
+        "min": "0",
+        "max": "8",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "height",
+        "type": "range",
+        "text": "",
+        "value": "0",
+        "min": "0",
+        "max": "850",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "heightNum",
+        "type": "number",
+        "text": "",
+        "value": "0.0",
+        "min": "0",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "style",
+        "type": "range",
+        "text": "",
+        "value": "0.5",
+        "min": "0",
+        "max": "1",
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "lock",
+        "type": "submit",
+        "text": "Chiusura eretta",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "TEXTAREA",
+        "id": "script",
+        "type": "textarea",
+        "text": "",
+        "value": "0 | 0 | 0.5\n1 | 0 | 0.5\n4 | 600.2962153960451 | 0.5\n5 | 600.2962153960451 | 0.5\n8 | 0 | 0.5",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "prepare",
+        "type": "submit",
+        "text": "Prepara movimento",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "cancel",
+        "type": "submit",
+        "text": "Annulla",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "grip",
+        "type": "number",
+        "text": "",
+        "value": "460",
+        "min": "",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "stance",
+        "type": "number",
+        "text": "",
+        "value": "142.8",
+        "min": "",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "body",
+        "type": "number",
+        "text": "",
+        "value": "80",
+        "min": "",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "id": "load",
+        "type": "number",
+        "text": "",
+        "value": "100",
+        "min": "",
+        "max": "",
+        "disabled": false
+      },
+      {
+        "tag": "SELECT",
+        "id": "balance",
+        "type": "select-one",
+        "text": "",
+        "value": "libero",
+        "min": null,
+        "max": null,
+        "disabled": false
+      },
+      {
+        "tag": "BUTTON",
+        "id": "config",
+        "type": "submit",
+        "text": "",
+        "value": "",
+        "min": null,
+        "max": null,
+        "disabled": false
+      }
+    ],
+    "api": {
+      "configura": "function",
+      "risolvi": "function",
+      "prepara": "function",
+      "vaiA": "function",
+      "stato": "function",
+      "misure": "function",
+      "punti": "function",
+      "matrici": "function",
+      "vista": "function",
+      "copione": "function",
+      "campioni": "function",
+      "play": "function",
+      "pausa": "function",
+      "annulla": "function"
+    }
+  },
+  "events": {
+    "console": [
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x11c00838a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x11c00838a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x11c00838a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+        "type": "warning",
+        "text": "[.WebGL-0x11c00838a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+      }
+    ],
+    "errors": [],
+    "failed_requests": [],
+    "blocked_external": []
+  }
+}
