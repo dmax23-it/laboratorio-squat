@@ -10,6 +10,10 @@ Questa directory contiene uno snapshot del lavoro, non un'integrazione nel prodo
 
 Percorso nel repository: `sviluppo/handoff-stacco-2026-12-15/`. Nel seguito i percorsi `outputs/` e `work/` sono relativi a questa directory. Il file `SNAPSHOT-SHA256.json` identifica gli artefatti copiati, inclusi codice, immagini e risultati storici. Non contiene un'approvazione dei risultati.
 
+## Registro dettagliato del lavoro residuo
+
+Leggere anche [DA_COMPLETARE.md](DA_COMPLETARE.md): contiene motivazioni, criteri di chiusura dei difetti, confronto con ogni area della specifica storica, checklist di collaudo, lacune funzionali, documentazione e integrazione ancora mancanti. È parte integrante di questo passaggio.
+
 ## 1. Richiesta dell'utente e correzioni di ambito
 
 La sequenza delle richieste è stata:
