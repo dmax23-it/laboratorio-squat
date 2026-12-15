@@ -1,0 +1,570 @@
+{
+  "timestamp": "2026-12-14T15:34:10.491Z",
+  "configurazioni": [
+    {
+      "cfg": {},
+      "lock": 600.2962153960451,
+      "validi": 481,
+      "rifiutati": [],
+      "massimi": {
+        "mano": 0.000014964610997358869,
+        "contatto": 4.203687780091059e-7,
+        "rigidita": 1.7053025658242404e-13,
+        "salto": 0.9046045641635898
+      },
+      "pavimentoMin": 0,
+      "ms": 585.459625
+    },
+    {
+      "cfg": {
+        "presa": 520,
+        "stance": 220
+      },
+      "lock": 605.1037171541842,
+      "validi": 481,
+      "rifiutati": [],
+      "massimi": {
+        "mano": 0.000014964611043616516,
+        "contatto": 4.206903554404562e-7,
+        "rigidita": 1.1368683772161603e-13,
+        "salto": 0.9182770468110222
+      },
+      "pavimentoMin": 0,
+      "ms": 478.000542
+    },
+    {
+      "cfg": {
+        "presa": 600,
+        "stance": 300,
+        "peso": 100,
+        "carico": 180
+      },
+      "lock": 610.0609491938914,
+      "validi": 481,
+      "rifiutati": [],
+      "massimi": {
+        "mano": 0.0000149646109686127,
+        "contatto": 3.974061257849826e-7,
+        "rigidita": 1.7053025658242404e-13,
+        "salto": 0.9348952272037607
+      },
+      "pavimentoMin": 0,
+      "ms": 1005.5078329999999
+    },
+    {
+      "cfg": {
+        "equilibrio": "vincolato"
+      },
+      "lock": 600.2962153960451,
+      "validi": 481,
+      "rifiutati": [],
+      "massimi": {
+        "mano": 0.000014964610997358869,
+        "contatto": 4.203687780091059e-7,
+        "rigidita": 1.7053025658242404e-13,
+        "salto": 0.9046045641635898
+      },
+      "pavimentoMin": 0,
+      "ms": 1076.0674159999999
+    },
+    {
+      "cfg": {
+        "peso": 60,
+        "carico": 0
+      },
+      "lock": 600.2962153960451,
+      "validi": 481,
+      "rifiutati": [],
+      "massimi": {
+        "mano": 0.000014964610997358869,
+        "contatto": 4.203687780091059e-7,
+        "rigidita": 1.7053025658242404e-13,
+        "salto": 0.9046045641635898
+      },
+      "pavimentoMin": 0,
+      "ms": 497.22745799999984
+    },
+    {
+      "cfg": {
+        "sesso": "f",
+        "carico": 80
+      },
+      "lock": 600.2962153960451,
+      "validi": 481,
+      "rifiutati": [],
+      "massimi": {
+        "mano": 0.000014964610997358869,
+        "contatto": 4.203687780091059e-7,
+        "rigidita": 1.7053025658242404e-13,
+        "salto": 0.9046045641635898
+      },
+      "pavimentoMin": 0,
+      "ms": 427.33645799999977
+    }
+  ],
+  "stile": [
+    {
+      "h": 0,
+      "pose": [
+        {
+          "stile": 0,
+          "valida": true,
+          "altezzaAnca": 606.077335398098,
+          "ginocchio": 87.45118230581285,
+          "tronco": 67.79320834128006
+        },
+        {
+          "stile": 0.5,
+          "valida": true,
+          "altezzaAnca": 736.9475435101766,
+          "ginocchio": 65.45118230581284,
+          "tronco": 87.31724054738345
+        },
+        {
+          "stile": 1,
+          "valida": true,
+          "altezzaAnca": 783.8152261278174,
+          "ginocchio": 55.34772771596908,
+          "tronco": 95.72954678251773
+        }
+      ]
+    },
+    {
+      "h": 100,
+      "pose": [
+        {
+          "stile": 0,
+          "valida": true,
+          "altezzaAnca": 667.6120113518092,
+          "ginocchio": 72.46736521985433,
+          "tronco": 62.30929451326386
+        },
+        {
+          "stile": 0.5,
+          "valida": true,
+          "altezzaAnca": 775.6809780475821,
+          "ginocchio": 52.81762195618859,
+          "tronco": 78.63703846336234
+        },
+        {
+          "stile": 1,
+          "valida": true,
+          "altezzaAnca": 847.1013307216319,
+          "ginocchio": 33.16787869252283,
+          "tronco": 94.38624268772497
+        }
+      ]
+    },
+    {
+      "h": 300,
+      "pose": [
+        {
+          "stile": 0,
+          "valida": true,
+          "altezzaAnca": 765.1001263405201,
+          "ginocchio": 52.07178478329119,
+          "tronco": 47.89175460531659
+        },
+        {
+          "stile": 0.5,
+          "valida": true,
+          "altezzaAnca": 827.3903165228955,
+          "ginocchio": 36.12679217096665,
+          "tronco": 59.074164047317126
+        },
+        {
+          "stile": 1,
+          "valida": true,
+          "altezzaAnca": 866.8241632840957,
+          "ginocchio": 20.428301004412376,
+          "tronco": 70.74446253704393
+        }
+      ]
+    },
+    {
+      "h": 600.2962153960451,
+      "pose": [
+        {
+          "stile": 0,
+          "valida": true,
+          "altezzaAnca": 881.8508816778535,
+          "ginocchio": 0,
+          "tronco": 0
+        },
+        {
+          "stile": 0.5,
+          "valida": true,
+          "altezzaAnca": 881.8508816778535,
+          "ginocchio": 0,
+          "tronco": 0
+        },
+        {
+          "stile": 1,
+          "valida": true,
+          "altezzaAnca": 881.8508816778535,
+          "ginocchio": 0,
+          "tronco": 0
+        }
+      ]
+    }
+  ],
+  "impossibili": [
+    {
+      "cfg": {
+        "presa": 1400
+      },
+      "valida": false,
+      "stato": "incompatibile",
+      "motivo": "Presa oltre la porzione impugnabile di 1315 mm",
+      "altezza": 0,
+      "stile": 0.5
+    },
+    {
+      "cfg": {
+        "presa": 0
+      },
+      "valida": false,
+      "stato": "incompatibile",
+      "motivo": "Presa oltre la porzione impugnabile di 1315 mm",
+      "altezza": 0,
+      "stile": 0.5
+    },
+    {
+      "cfg": {
+        "stance": 1000
+      },
+      "valida": false,
+      "stato": "incompatibile",
+      "motivo": "Stance fuori dominio numerico supportato (60–700 mm)",
+      "altezza": 0,
+      "stile": 0.5
+    },
+    {
+      "cfg": {
+        "peso": -5
+      },
+      "valida": false,
+      "stato": "incompatibile",
+      "motivo": "Massa non valida",
+      "altezza": 0,
+      "stile": 0.5
+    },
+    {
+      "h": -1,
+      "valida": false,
+      "stato": "incompatibile",
+      "motivo": "Quota negativa: i dischi attraverserebbero il pavimento",
+      "altezza": -1,
+      "stile": 0.5
+    },
+    {
+      "h": 4000,
+      "valida": false,
+      "stato": "incompatibile",
+      "motivo": "Quota oltre il limite di raggiungibilità della catena rigida",
+      "altezza": 4000,
+      "stile": 0.5
+    },
+    {
+      "h": 850,
+      "valida": false,
+      "stato": "non_trovata",
+      "motivo": "Nessuna posa valida trovata nel dominio della ricerca. Non è una prova di impossibilità.",
+      "altezza": 850,
+      "stile": 0.5
+    }
+  ],
+  "geometria": [
+    {
+      "cfg": {},
+      "h": 0,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {},
+      "h": 100,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {},
+      "h": 250,
+      "floor": 0,
+      "rigid": 2.1671553440683056e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {},
+      "h": 400,
+      "floor": 0,
+      "rigid": 2.646771690706373e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {},
+      "h": 600.2962153960451,
+      "floor": 0,
+      "rigid": 8.526512829121202e-14,
+      "det": 3.3306690738754696e-16
+    },
+    {
+      "cfg": {
+        "presa": 520,
+        "stance": 220
+      },
+      "h": 0,
+      "floor": 0,
+      "rigid": 1.7053025658242404e-13,
+      "det": 1.1102230246251565e-16
+    },
+    {
+      "cfg": {
+        "presa": 520,
+        "stance": 220
+      },
+      "h": 100,
+      "floor": 0,
+      "rigid": 1.7053025658242404e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "presa": 520,
+        "stance": 220
+      },
+      "h": 250,
+      "floor": 0,
+      "rigid": 1.7053025658242404e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "presa": 520,
+        "stance": 220
+      },
+      "h": 400,
+      "floor": 0,
+      "rigid": 2.2737367544323206e-13,
+      "det": 1.1102230246251565e-16
+    },
+    {
+      "cfg": {
+        "presa": 520,
+        "stance": 220
+      },
+      "h": 605.1037171541842,
+      "floor": 0,
+      "rigid": 1.7053025658242404e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "presa": 600,
+        "stance": 300,
+        "peso": 100,
+        "carico": 180
+      },
+      "h": 0,
+      "floor": 0,
+      "rigid": 1.3322676295501878e-13,
+      "det": 4.440892098500626e-16
+    },
+    {
+      "cfg": {
+        "presa": 600,
+        "stance": 300,
+        "peso": 100,
+        "carico": 180
+      },
+      "h": 100,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 4.440892098500626e-16
+    },
+    {
+      "cfg": {
+        "presa": 600,
+        "stance": 300,
+        "peso": 100,
+        "carico": 180
+      },
+      "h": 250,
+      "floor": 0,
+      "rigid": 1.7053025658242404e-13,
+      "det": 3.3306690738754696e-16
+    },
+    {
+      "cfg": {
+        "presa": 600,
+        "stance": 300,
+        "peso": 100,
+        "carico": 180
+      },
+      "h": 400,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "presa": 600,
+        "stance": 300,
+        "peso": 100,
+        "carico": 180
+      },
+      "h": 610.0609491938914,
+      "floor": 0,
+      "rigid": 2.0605739337042905e-13,
+      "det": 0
+    },
+    {
+      "cfg": {
+        "equilibrio": "vincolato"
+      },
+      "h": 0,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "equilibrio": "vincolato"
+      },
+      "h": 100,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "equilibrio": "vincolato"
+      },
+      "h": 250,
+      "floor": 0,
+      "rigid": 2.1671553440683056e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "equilibrio": "vincolato"
+      },
+      "h": 400,
+      "floor": 0,
+      "rigid": 2.646771690706373e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "equilibrio": "vincolato"
+      },
+      "h": 600.2962153960451,
+      "floor": 0,
+      "rigid": 8.526512829121202e-14,
+      "det": 3.3306690738754696e-16
+    },
+    {
+      "cfg": {
+        "peso": 60,
+        "carico": 0
+      },
+      "h": 0,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "peso": 60,
+        "carico": 0
+      },
+      "h": 100,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "peso": 60,
+        "carico": 0
+      },
+      "h": 250,
+      "floor": 0,
+      "rigid": 2.1671553440683056e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "peso": 60,
+        "carico": 0
+      },
+      "h": 400,
+      "floor": 0,
+      "rigid": 2.646771690706373e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "peso": 60,
+        "carico": 0
+      },
+      "h": 600.2962153960451,
+      "floor": 0,
+      "rigid": 8.526512829121202e-14,
+      "det": 3.3306690738754696e-16
+    },
+    {
+      "cfg": {
+        "sesso": "f",
+        "carico": 80
+      },
+      "h": 0,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "sesso": "f",
+        "carico": 80
+      },
+      "h": 100,
+      "floor": 0,
+      "rigid": 1.9895196601282805e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "sesso": "f",
+        "carico": 80
+      },
+      "h": 250,
+      "floor": 0,
+      "rigid": 2.1671553440683056e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "sesso": "f",
+        "carico": 80
+      },
+      "h": 400,
+      "floor": 0,
+      "rigid": 2.646771690706373e-13,
+      "det": 2.220446049250313e-16
+    },
+    {
+      "cfg": {
+        "sesso": "f",
+        "carico": 80
+      },
+      "h": 600.2962153960451,
+      "floor": 0,
+      "rigid": 8.526512829121202e-14,
+      "det": 3.3306690738754696e-16
+    }
+  ],
+  "determinismo": true
+}
